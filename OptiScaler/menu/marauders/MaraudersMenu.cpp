@@ -1620,7 +1620,7 @@ static void DrawRate(Canvas& canvas)
             if (maker == 1)
             {
                 const auto input = config->FGInput.value_or_default();
-                whence = std::string("Made by FSR from what ") +
+                whence = std::string("OptiScaler makes the frames with FSR, from what ") +
                          (input == FGInput::DLSSG   ? "our mod hands over as DLSSG (FG Input)."
                           : input == FGInput::FSRFG ? "our mod hands over as FSR FG (FG Input)."
                           : input == FGInput::XeFG  ? "our mod hands over as XeFG (FG Input)."
