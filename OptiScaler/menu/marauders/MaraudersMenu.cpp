@@ -497,6 +497,59 @@ static void WriteLive(const Item& item, double value)
         host->close();
 }
 
+// V-SYNC -----------------------------
+// Which route is in effect. D3D games on dxvk/vkd3d-proton have both; on Windows' own D3D only DXGI's.
+static bool ThroughVulkan()
+{
+    const auto& state = State::Instance();
+    return state.swapchainApi == Vulkan ||
+           (state.dxgiOnVulkan && Config::Instance()->VsyncThroughVulkan.value_or_default());
+}
+
+// 0 the game's, 1 off, 2 on
+static int Vsync()
+{
+    auto config = Config::Instance();
+    if (ThroughVulkan())
+    {
+        if (!config->VulkanPresentMode.has_value())
+            return 0;
+        return config->VulkanPresentMode.value() == 0 ? 1 : 2;
+    }
+    if (!config->ForceVsync.has_value())
+        return 0;
+    return config->ForceVsync.value() ? 2 : 1;
+}
+
+// A new sync interval on the DXGI present needs XeFG made anew, or XeLL breaks
+static void VsyncReset()
+{
+    auto& state = State::Instance();
+    if (state.activeFgOutput == FGOutput::XeFG && state.currentFG != nullptr)
+        state.WAR_xefgRequestFGToggle = true;
+}
+
+// The Advanced page's V-Sync boxes, on the route in effect
+static void TickVsync(int mode)
+{
+    auto config = Config::Instance();
+    if (ThroughVulkan())
+    {
+        if (mode == 0)
+            config->VulkanPresentMode.reset();
+        else
+            config->VulkanPresentMode = mode == 1 ? 0 : 2; // Immediate or FIFO
+    }
+    else if (mode == 0)
+        config->ForceVsync.reset();
+    else
+        config->ForceVsync = mode == 2;
+    if (mode == 2 && config->VsyncInterval.value_or_default() < 1)
+        config->VsyncInterval = 1u;
+    Changed();
+    VsyncReset();
+}
+
 // The number the item holds now
 static double Raw(const Item& item)
 {
@@ -537,6 +590,12 @@ static int Choice(const Item& item)
         default:
             return -1;
         }
+    }
+    if (id == "10121")
+    {
+        const int interval = (int) config->VsyncInterval.value_or_default();
+        const int vsync = Vsync();
+        return vsync == 1 ? 0 : std::clamp(vsync == 2 ? std::max(interval, 1) : interval, 0, 3);
     }
     if (id == "4272")
         return config->FfxUpscalerIndex.value_or_default();
@@ -659,10 +718,8 @@ static bool Met(const std::string& name)
         return config->QualityRatioOverrideEnabled.value_or_default();
     if (name == "mip")
         return config->MipmapBiasOverride.has_value();
-    if (name == "dxgi")
-        return !config->VsyncThroughVulkan.value_or_default();
     if (name == "vkpresent")
-        return config->VsyncThroughVulkan.value_or_default();
+        return State::Instance().dxgiOnVulkan || State::Instance().swapchainApi == Vulkan;
     if (name == "lfx1")
         return (int) config->LowLatencyOutput.value_or_default() == 2;
     if (name == "fg" || name == "optifg")
@@ -712,8 +769,7 @@ static const char* MissingText(const std::string& name)
         { "ratioall", "Needs Override all" },
         { "ratioq", "Needs Override per quality preset" },
         { "mip", "Needs a bias set" },
-        { "dxgi", "Needs V-Sync Through: DXGI" },
-        { "vkpresent", "Needs V-Sync Through: Vulkan" },
+        { "vkpresent", "Only where frames go through Vulkan, as under Linux" },
         { "lfx1", "Needs Output: LatencyFleX 1" },
         { "fg", "Needs frame generation on" },
         { "optifg", "Needs frame generation on" },
@@ -983,6 +1039,22 @@ static void SetChoice(const Item& item, int index)
         if (index >= 0 && index < 5 && host->pick(picks[index]))
             Changed();
         return;
+    }
+
+    // Sync Int. turns on the V-Sync it belongs to: 0 is Off, more is On
+    if (id == "10121")
+    {
+        if (index > 0)
+            config->VsyncInterval = (UINT) index;
+        TickVsync(index > 0 ? 2 : 1);
+        return;
+    }
+    if (id == "10023" || id == "10192")
+    {
+        // A present mode only counts on the Vulkan route, picking one takes it
+        if (id == "10192" && index > 0 && State::Instance().dxgiOnVulkan)
+            config->VsyncThroughVulkan = true;
+        VsyncReset();
     }
 
     Live live;
@@ -1610,21 +1682,6 @@ static void SetLimit(int mode)
     Changed();
 }
 
-// 0 the game's, 1 off, 2 on
-static int Vsync()
-{
-    auto config = Config::Instance();
-    if (config->VsyncThroughVulkan.value_or_default())
-    {
-        if (!config->VulkanPresentMode.has_value())
-            return 0;
-        return config->VulkanPresentMode.value() == 0 ? 1 : 2;
-    }
-    if (!config->ForceVsync.has_value())
-        return 0;
-    return config->ForceVsync.value() ? 2 : 1;
-}
-
 static void SetVsync(int mode)
 {
     auto config = Config::Instance();
@@ -1632,7 +1689,7 @@ static void SetVsync(int mode)
     const int before = Vsync();
     if (before == mode)
         return;
-    if (config->VsyncThroughVulkan.value_or_default())
+    if (ThroughVulkan())
     {
         if (mode == 0)
             config->VulkanPresentMode.reset();
@@ -1650,7 +1707,8 @@ static void SetVsync(int mode)
         config->ForceVsync = mode == 2;
     }
     Changed();
-    if (!config->VsyncThroughVulkan.value_or_default())
+    VsyncReset();
+    if (!ThroughVulkan())
         Wait("V-Sync", names[before], names[mode], [before] { SetVsync(before); });
 }
 
@@ -1709,7 +1767,7 @@ static void DrawRate(Canvas& canvas)
                        vsync == 1   ? "Least delay. The picture may tear"
                        : vsync == 2 ? "No tearing, a little more delay"
                                     : "As set in the game's own settings" };
-        if (!config->VsyncThroughVulkan.value_or_default() && vsync != 0)
+        if (!ThroughVulkan() && vsync != 0)
             spec.tag = "Next start";
         const auto at = Row_(canvas, spec, u(42));
         if (const int pressed = Choices(at, "vs", { "Default", "Off", "On" }, vsync); pressed >= 0)
@@ -2420,6 +2478,9 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
     const char* tag = item.when == 'r' ? "Next raid" : item.when == 's' ? "Next start" : nullptr;
     if (tag != nullptr && cardTag != nullptr && strcmp(tag, cardTag) == 0)
         tag = nullptr;
+    // Override Vsync waits for the next start on the DXGI route only
+    if (strcmp(item.id, "10060") == 0 && ThroughVulkan())
+        tag = nullptr;
 
     const float labelHeight = Ui::Measure(item.label, 18, Weight::Regular, labelWidth).y;
     const bool tagBelow = tag != nullptr && Ui::Measure(item.label, 18).x + u(8) + Ui::TagWidth(tag) > labelWidth;
@@ -2475,6 +2536,12 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
             on = config->FsrVerticalFov.has_value();
         else if (id == "7667")
             on = config->FsrHorizontalFov.has_value();
+        else if (id == "10075")
+            on = Vsync() == 2;
+        else if (id == "10090")
+            on = Vsync() == 1;
+        else if (id == "10060" && ThroughVulkan())
+            on = config->VulkanPresentMode.has_value();
         if (Ui::CheckBox("b", { x, middle - u(10) }, on, dead, item.type == 'r', &hovered))
         {
             if (id == "7658")
@@ -2489,6 +2556,13 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
                 config->FsrHorizontalFov = config->FsrHorizontalFov.value_or(90.0f);
                 Changed();
             }
+            else if (id == "10075")
+                TickVsync(on ? 0 : 2);
+            else if (id == "10090")
+                TickVsync(on ? 0 : 1);
+            // Under Vulkan the override is the forced present mode, ticking keeps what the game does now
+            else if (id == "10060" && ThroughVulkan())
+                TickVsync(on ? 0 : State::Instance().vkGamePresentMode == 0 ? 1 : 2);
             else
                 SetNumber(item, on ? 0.0 : 1.0);
         }

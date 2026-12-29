@@ -703,6 +703,8 @@ void MenuCommon::WriteMaraudersItem(RenderMenuContext& ctx, const std::string& i
     }
     else if (id == "10162")
     {
+        if (state.dxgiOnVulkan && config->VsyncThroughVulkan.value_or_default())
+            config->VulkanPresentMode.reset();
         config->ForceVsync.reset();
         // To prevent XeLL issues
         if (state.activeFgOutput == FGOutput::XeFG && state.currentFG != nullptr)

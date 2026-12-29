@@ -674,11 +674,11 @@ static const Item items_rate_2[] = {
 };
 static const Item items_rate_3[] = {
     { "10023", 'o', "V-Sync Through", "Which part handles V-Sync on Linux. Vulkan is the default", "n:linux", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "DXGI|Vulkan", values_7, nullptr, nullptr, &Of<&Config::VsyncThroughVulkan>::cfg, 0, false },
-    { "10060", 'c', "Override Vsync", "Use the V-Sync chosen here, not the game's", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::OverrideVsync>::cfg, 's', false },
-    { "10075", 'c', "V-Sync On", "No tearing, a little more delay", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::ForceVsync>::cfg, 0, false },
-    { "10090", 'c', "V-Sync Off", "Least delay, may tear", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::ForceVsync>::cfg, 0, false },
-    { "10121", 'o', "Sync Int.", "Shows each frame for this many screen refreshes", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "0|1|2|3", values_15, nullptr, nullptr, &Of<&Config::VsyncInterval>::cfg, 0, false },
-    { "10162", 'b', "Reset", "Back to the game's V-Sync", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "10060", 'c', "Override Vsync", "Use the V-Sync chosen here, not the game's", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::OverrideVsync>::cfg, 's', false },
+    { "10075", 'c', "V-Sync On", "No tearing, a little more delay", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::ForceVsync>::cfg, 0, false },
+    { "10090", 'c', "V-Sync Off", "Least delay, may tear", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::ForceVsync>::cfg, 0, false },
+    { "10121", 'o', "Sync Int.", "2 and 3 hold the frame rate to a half or a third of the screen's. 0 is V-Sync Off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "0|1|2|3", values_15, nullptr, nullptr, &Of<&Config::VsyncInterval>::cfg, 0, false },
+    { "10162", 'b', "Reset", "Back to the game's V-Sync", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "10192", 'o', "Present Mode", "How frames are handed to the screen. Immediate: least delay. FIFO: no tearing. Mailbox: between them", "n:vkpresent", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Default|Immediate|Mailbox|FIFO|FIFO Relaxed|FIFO Latest Ready", values_16, nullptr, nullptr, &Of<&Config::VulkanPresentMode>::cfg, 0, false },
     { "10251", 'p', "Present mode asked for", "What the game asked for", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };

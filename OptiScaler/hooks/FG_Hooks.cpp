@@ -1181,7 +1181,7 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
                 LOG_DEBUG("Skipping resize");
 
                 if (Config::Instance()->FGModifyBufferState.value_or_default() ||
-                    Config::Instance()->FGModifySCIndex.value_or_default())
+                    Config ::Instance()->FGModifySCIndex.value_or_default())
                 {
                     auto swapchain = ((IDXGISwapChain3*) This);
                     auto swapchainIndex = swapchain->GetCurrentBackBufferIndex();
@@ -1381,7 +1381,7 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
                 LOG_DEBUG("Skipping resize");
 
                 if (Config::Instance()->FGModifyBufferState.value_or_default() ||
-                    Config::Instance()->FGModifySCIndex.value_or_default())
+                    Config ::Instance()->FGModifySCIndex.value_or_default())
                 {
                     auto swapchain = ((IDXGISwapChain3*) This);
                     auto swapchainIndex = swapchain->GetCurrentBackBufferIndex();
@@ -1491,7 +1491,22 @@ void FGHooks::ApplyForcedVsync(IDXGISwapChain* pSwapChain, UINT& SyncInterval, U
     auto config = Config::Instance();
     auto& state = State::Instance();
 
-    if (!config->ForceVsync.has_value() || (state.dxgiOnVulkan && config->VsyncThroughVulkan.value_or_default()))
+    if (state.dxgiOnVulkan && config->VsyncThroughVulkan.value_or_default())
+    {
+        // The present mode is set on the Vulkan swapchain, which knows no intervals. dxvk/vkd3d-proton pace
+        // intervals above 1 themselves, from the DXGI present.
+        const auto interval = config->VsyncInterval.value_or_default();
+
+        if (interval > 1 && config->VulkanPresentMode.has_value() && config->VulkanPresentMode.value() != 0)
+        {
+            SyncInterval = interval;
+            Flags &= ~DXGI_PRESENT_ALLOW_TEARING;
+        }
+
+        return;
+    }
+
+    if (!config->ForceVsync.has_value())
         return;
 
     LOG_DEBUG("ForceVsync: {}, VsyncInterval: {}, SCAllowTearing: {}, realExclusiveFullscreen: {}",
