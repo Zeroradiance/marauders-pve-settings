@@ -76,7 +76,7 @@ enum Tab
     TabCount,
 };
 
-static constexpr const char* kTabNames[TabCount] = { "Picture",     "Frame rate", "Raid",  "Crew",
+static constexpr const char* kTabNames[TabCount] = { "Graphics",    "Frame rate", "Raid",  "Crew",
                                                      "Map and HUD", "Debug",      "System" };
 static constexpr const char* kTabIds[TabCount] = { "picture", "rate", "raid", "crew", "map", "debug", "menu" };
 
@@ -1599,7 +1599,7 @@ static void DrawRate(Canvas& canvas)
         if (!host->dx12)
             spec.why = "Needs DirectX 12. Choose it below, then start the game again";
         else if (noUpscaler)
-            spec.why = "Needs an upscaler: pick one under Picture";
+            spec.why = "Needs an upscaler: pick one under Graphics";
         else if (FrameMaker() != host->fgRunning)
             spec.why = FrameMaker() != 0 ? "Starts with the next game start" : "Stops with the next game start";
         else if (host->fgRunning != 0)
@@ -1633,7 +1633,7 @@ static void DrawRate(Canvas& canvas)
                 note = host->rtx ? "NVIDIA's own, on your card."
                                  : "On this card OptiScaler stands in for NVIDIA: the frames are made with FSR.";
             else if (host->dlssgFiles)
-                note = "Upscaling under Picture adds no frames; this does. FSR and XeFG run on any card.";
+                note = "Upscaling under Graphics adds no frames; this does. FSR and XeFG run on any card.";
             else
                 note = "FSR and XeFG run on any card. DLSS needs NVIDIA's files: get them in the launcher.";
         }

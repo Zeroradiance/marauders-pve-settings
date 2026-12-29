@@ -1702,13 +1702,13 @@ static const Card kDebugCards[] = {
 };
 
 static const Page kPages[] = {
-    { "picture", "upscaler", "Upscaler", "Picture", "What enlarges the picture, and how it is tuned.", cards_upscaler, (int) std::size(cards_upscaler) },
-    { "picture", "dlss", "DLSS", "Picture", "NVIDIA's models. All of this needs an RTX card.", cards_dlss, (int) std::size(cards_dlss) },
-    { "picture", "sharp", "Sharpness", "Picture", "One sharpener is enough. If two are on, they add up.", cards_sharp, (int) std::size(cards_sharp) },
-    { "picture", "size", "Size and scaling", "Picture", "The exact size the game draws. Quality under Basic is enough for most people.", cards_size, (int) std::size(cards_size) },
-    { "picture", "textures", "Textures", "Picture", "How sharp or calm surfaces are. Counts from the next start or a new size.", cards_textures, (int) std::size(cards_textures) },
-    { "picture", "view", "View", "Picture", "What you see and how it moves.", cards_view, (int) std::size(cards_view) },
-    { "picture", "magnifier", "Magnifier", "Picture", "A magnifying glass, to compare settings closely.", cards_magnifier, (int) std::size(cards_magnifier) },
+    { "picture", "upscaler", "Upscaler", "Graphics", "What enlarges the picture, and how it is tuned.", cards_upscaler, (int) std::size(cards_upscaler) },
+    { "picture", "dlss", "DLSS", "Graphics", "NVIDIA's models. All of this needs an RTX card.", cards_dlss, (int) std::size(cards_dlss) },
+    { "picture", "sharp", "Sharpness", "Graphics", "One sharpener is enough. If two are on, they add up.", cards_sharp, (int) std::size(cards_sharp) },
+    { "picture", "size", "Size and scaling", "Graphics", "The exact size the game draws. Quality under Basic is enough for most people.", cards_size, (int) std::size(cards_size) },
+    { "picture", "textures", "Textures", "Graphics", "How sharp or calm surfaces are. Counts from the next start or a new size.", cards_textures, (int) std::size(cards_textures) },
+    { "picture", "view", "View", "Graphics", "What you see and how it moves.", cards_view, (int) std::size(cards_view) },
+    { "picture", "magnifier", "Magnifier", "Graphics", "A magnifying glass, to compare settings closely.", cards_magnifier, (int) std::size(cards_magnifier) },
     { "picture", "fixes", "Picture fixes", "Game fixes", "Only if the picture looks wrong. Marauders needs none of these today.", cards_fixes, (int) std::size(cards_fixes) },
     { "picture", "inputs", "Inputs and hooks", "Game fixes", "How OptiScaler gets into the game. Counts from the next start.", cards_inputs, (int) std::size(cards_inputs) },
     { "picture", "barriers", "Barriers, root sig.", "Game fixes", "For fault finding with an OptiScaler developer. Leave on AUTO.", cards_barriers, (int) std::size(cards_barriers) },
