@@ -1505,9 +1505,10 @@ static void DrawPicture(Canvas& canvas)
     Hot(canvas, "q", top, canvas.y - top);
 
     {
-        RowSpec spec { "up", "Upscaler",
-                       host->rtx ? "What does the enlarging"
-                                 : "What does the enlarging. DLSS needs an NVIDIA RTX card" };
+        RowSpec spec { "up", "OptiScaler Upscaler",
+                       host->rtx
+                           ? "Which of OptiScaler's upscalers enlarges the picture"
+                           : "Which of OptiScaler's upscalers enlarges the picture. DLSS needs an NVIDIA RTX card" };
         if (host->nowMs < menu.refusedUntil)
             spec.why = "This PC can't run that one";
         else if (WithoutOptiScaler())
@@ -1534,7 +1535,7 @@ static void DrawPicture(Canvas& canvas)
     {
         const bool without = WithoutOptiScaler();
         RowSpec spec { "in", "Upscaler Input",
-                       "What our mod hands over to OptiScaler; it does not change what does the upscaling" };
+                       "How our mod sends the picture to OptiScaler. It does not change which upscaler runs" };
         spec.dis = !found || without;
         if (without)
             spec.why = "Not used without OptiScaler";
@@ -3019,8 +3020,8 @@ static const std::vector<Entry>& Index()
     };
     static const Basic basic[] = {
         { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
-        { TabPicture, "up", "Upscaler", "What does the enlarging", "fsr dlss xess" },
-        { TabPicture, "in", "Upscaler Input", "What our mod hands over to OptiScaler", "fsr dlss xess" },
+        { TabPicture, "up", "OptiScaler Upscaler", "What enlarges the picture", "fsr dlss xess" },
+        { TabPicture, "in", "Upscaler Input", "How our mod sends the picture to OptiScaler", "fsr dlss xess" },
         { TabPicture, "sharp", "Sharpness", "0 is none", "sharpen blurry" },
         { TabPicture, "edges", "Texture filtering", "Calmer shimmers less", "shimmer flicker mipmap" },
         { TabPicture, "Features:FOV", "Field of view", "How wide you see", "fov" },
