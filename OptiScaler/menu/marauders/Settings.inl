@@ -293,8 +293,8 @@ static const Row row_260 = { "Features:SHIP_REPAIR", "Blowtorch repairs your shi
 static const Row row_261 = { "Features:EXTINGUISHER_REPAIR", "Extinguisher mends the hull at the game's rate", "", 'c', Keep::Tuning, "Features:EXTINGUISHER_REPAIR", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
 static const Row row_262 = { "Features:MINIMAP", "Minimap and full map", "", 'c', Keep::Tuning, "Features:MINIMAP", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
 static const Row row_263 = { "maplook", "Theme", "", 'o', Keep::File, "config/map_look.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Hull plate|Field chart|Helm scope", "hull|chart|scope", When::Now };
-static const Row row_264 = { "mapsource", "Floor plans", "", 'o', Keep::File, "config/map_source.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "New maps|Ahtu's|Game scans", "maps|ahtu|scan", When::Now };
-static const Row row_265 = { "maplight", "Light beside the job you follow", "", 'o', Keep::File, "config/map_light.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Neon tube|Cold cathode|Caged lamp|Alarm beacon", "tube|cathode|bulkhead|beacon", When::Now };
+static const Row row_264 = { "mapsource", "Floor plans", "", 'o', Keep::File, "config/map_source.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "New|Ahtu|Game", "maps|ahtu|scan", When::Now };
+static const Row row_265 = { "maplight", "Objective Marker", "", 'o', Keep::File, "config/map_light.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Neon tube|Cold cathode|Caged lamp|Alarm beacon", "tube|cathode|bulkhead|beacon", When::Now };
 static const Row row_266 = { "mapsolid", "Transparency", "", 's', Keep::File, "config/map_solid.txt", 30.0f, 100.0f, 5.0f, 100.0f, "%.0f%%", "", 0.0f, "", "", When::Now };
 static const Row row_267 = { "mapsize", "Small map size", "", 's', Keep::File, "config/map_size.txt", 60.0f, 160.0f, 5.0f, 100.0f, "%.0f%%", "", 0.0f, "", "", When::Now };
 static const Row row_268 = { "mapminimal", "Minimal Mini Map", "", 'c', Keep::File, "config/map_minimal.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "", "", When::Now };
@@ -1425,8 +1425,8 @@ static const Card cards_ship[] = {
 static const Item items_map_0[] = {
     { "Features:MINIMAP", 'c', "Minimap and full map", "Off takes both away. The crew health readout stays", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_262, nullptr, nullptr, 0, false },
     { "maplook", 'm', "Theme", "This menu, the mine board and Crew Health wear it too", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Hull plate|Field chart|Helm scope", nullptr, &row_263, nullptr, nullptr, 0, false },
-    { "mapsource", 'm', "Floor plans", "Which drawings the maps use", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "New maps|Ahtu's|Game scans", nullptr, &row_264, nullptr, nullptr, 0, false },
-    { "maplight", 'o', "Light beside the job you follow", "The lamp beside the job you follow, on the mine board", "n:hull", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Neon tube|Cold cathode|Caged lamp|Alarm beacon", nullptr, &row_265, nullptr, nullptr, 0, false },
+    { "mapsource", 'm', "Floor plans", "Which drawings the maps use", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "New|Ahtu|Game", nullptr, &row_264, nullptr, nullptr, 0, false },
+    { "maplight", 'o', "Objective Marker", "The lamp beside the job you follow, on the mine board", "n:hull", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Neon tube|Cold cathode|Caged lamp|Alarm beacon", nullptr, &row_265, nullptr, nullptr, 0, false },
     { "mapsolid", 's', "Transparency", "Higher is more see-through", "", 30.0f, 100.0f, 5.0f, 100.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_266, nullptr, nullptr, 0, false },
 };
 static const Item items_map_1[] = {
