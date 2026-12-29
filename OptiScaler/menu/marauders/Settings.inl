@@ -1652,8 +1652,8 @@ static const Card cards_status[] = {
 };
 static const Item items_debug_0[] = {
     { "f9-god", 'c', "God mode", "You can't be hurt or tired. Stays on until you turn it off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "f9-bottomless", 'c', "Bottomless mags", "Guns never run dry", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "f9-noclip", 'c', "No collision", "Walk through walls and fly. Off at every map change", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "f9-bottomless", 'b', "Bottomless mags", "Guns never run dry. Press again to switch it off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "f9-noclip", 'b', "No collision", "Walk through walls and fly. Press again to switch it off; off at every map change", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "f9-body", 'm', "Your body", "Also a launcher setting", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Man|Woman", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "f9-unstuck", 'b', "Unstuck", "Back to where you last stood, or the nearest floor", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "f9-outfit", 'b', "Wear the next hidden outfit", "Looks the game doesn't list. Appearance changes you back", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -1664,8 +1664,9 @@ static const Item items_debug_1[] = {
     { "f9-gun", 'b', "Give me a soldier's gun", "With ammo", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_debug_2[] = {
-    { "f9-soldier", 'o', "Spawn", "Appears 15 m in front of you", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Soldier|Guard|Military", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "f9-freeze", 'c', "Freeze AI", "Every soldier stops moving and shooting; your crew doesn't", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "f9-soldier", 'b', "Spawn an enemy", "Appears 15 m in front of you", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "f9-soldiertype", 'b', "Next enemy type", "Soldier, guard or military, for Spawn an enemy", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "f9-freeze", 'b', "Freeze AI", "Every soldier stops moving and shooting; your crew doesn't. Press again to switch it off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "f9-attack", 'b', "Send a rival crew at me", "The nearest crew attacks your ship", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_debug_3[] = {

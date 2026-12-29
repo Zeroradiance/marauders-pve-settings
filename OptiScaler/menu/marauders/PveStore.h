@@ -80,6 +80,8 @@ class Store
 
     bool Exists(const char* file);
     bool Touch(const char* file);
+    // Has our mod run one of its debug tools, as its F9 menu would
+    bool Command(const char* action);
     bool Remove(const char* file);
     std::string LastLine(const char* file);
 

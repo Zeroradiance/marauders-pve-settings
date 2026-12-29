@@ -303,10 +303,89 @@ static bool SizeOverridden()
            config->QualityRatioOverrideEnabled.value_or_default();
 }
 
-// Is it OptiScaler's code that holds the item, not a plain value
+// The Debug page's tools: our mod's own actions, by the ids of its F9 menu
+struct Tool
+{
+    const char* item;
+    const char* action;
+    bool closes; // The game is what you look at next
+};
+
+static constexpr Tool kTools[] = {
+    { "f9-god", "god", false },
+    { "f9-bottomless", "bottomless", false },
+    { "f9-noclip", "noclip", false },
+    { "f9-body", "body", false },
+    { "f9-unstuck", "unstuck", false },
+    { "f9-outfit", "outfit", false },
+    { "f9-gun", "gun", false },
+    { "f9-soldier", "soldier", false },
+    { "f9-soldiertype", "soldiertype", false },
+    { "f9-freeze", "freeze", false },
+    { "f9-attack", "attack", false },
+    { "f9-extract", "extract", true },
+    { "f9-gates", "gates", false },
+    { "f9-quickdeploy", "quickdeploy", true },
+    { "f9-testraid", "testraid", true },
+    { "f9-zthskip", "zthskip", false },
+    { "f9-keys", "keys", true },
+    // A file the mod looks for, not one of its actions
+    { "f9-profile", nullptr, false },
+};
+
+static const Tool* ToolOf(const Item& item)
+{
+    if (strncmp(item.id, "f9-", 3) != 0)
+        return nullptr;
+    for (const auto& tool : kTools)
+        if (strcmp(tool.item, item.id) == 0)
+            return &tool;
+    return nullptr;
+}
+
+// Is it code that holds the item, ours or OptiScaler's, not a plain value
 static bool IsLive(const Item& item, Live& live)
 {
-    return item.row == nullptr && host->read && host->read(item.id, live);
+    if (item.row != nullptr)
+        return false;
+    if (const Tool* tool = ToolOf(item))
+    {
+        live.usable = store.Found();
+        if (strcmp(tool->item, "f9-god") == 0)
+            live.value = store.Exists("bridge/god.txt");
+        else if (strcmp(tool->item, "f9-profile") == 0)
+            live.value = store.Exists("bridge/profile_on");
+        else if (strcmp(tool->item, "f9-body") == 0)
+            live.value = store.LastLine("config/female_player.txt") == "on";
+        return true;
+    }
+    return host->read && host->read(item.id, live);
+}
+
+static void WriteLive(const Item& item, double value)
+{
+    const Tool* tool = ToolOf(item);
+    if (tool == nullptr)
+    {
+        host->write(item.id, value);
+        Changed();
+        return;
+    }
+
+    if (tool->action == nullptr)
+    {
+        if (value >= 0.5)
+            store.Touch("bridge/profile_on");
+        else
+            store.Remove("bridge/profile_on");
+        return;
+    }
+    // The body's two halves are one action that switches: the one already chosen does nothing
+    Live live;
+    if (strcmp(tool->item, "f9-body") == 0 && IsLive(item, live) && live.value == value)
+        return;
+    if (store.Command(tool->action) && tool->closes)
+        host->close();
 }
 
 // The number the item holds now
@@ -681,8 +760,7 @@ static void SetNumber(const Item& item, double value)
     Live live;
     if (IsLive(item, live))
     {
-        host->write(item.id, value);
-        Changed();
+        WriteLive(item, value);
         return;
     }
 
@@ -749,8 +827,7 @@ static void SetChoice(const Item& item, int index)
     Live live;
     if (IsLive(item, live))
     {
-        host->write(item.id, index);
-        Changed();
+        WriteLive(item, index);
         return;
     }
 
@@ -1907,10 +1984,7 @@ static void Press(const Item& item)
     else if (id == "f9-again" && item.row != nullptr)
         store.Remove(item.row->key);
     else if (Live live; IsLive(item, live))
-    {
-        host->write(id, 1);
-        Changed();
-    }
+        WriteLive(item, 1);
 }
 
 // ImGui's own list, text box and colour, in the menu's font
@@ -2689,8 +2763,8 @@ static void DrawDebug(Canvas& canvas, bool faults)
     canvas.y += u(4);
     if (!faults)
     {
-        Paragraph(canvas, "Not built yet: these still have to be moved over. Until then the F9 key opens them.",
-                  C().flare, 17);
+        Paragraph(canvas, "A tool does nothing where the F9 menu would not offer it: most need you on foot in a raid",
+                  C().dim, 16);
         canvas.y += u(8);
     }
     for (const auto& card : kDebugCards)

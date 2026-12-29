@@ -364,6 +364,9 @@ bool Store::Exists(const char* file)
 
 bool Store::Touch(const char* file) { return Write(file, ""); }
 
+// The mod takes the file within a second and removes it
+bool Store::Command(const char* action) { return Write("bridge/debug_cmd", std::string(action) + "\n"); }
+
 bool Store::Remove(const char* file)
 {
     if (!Found())
