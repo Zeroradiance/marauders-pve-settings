@@ -222,6 +222,12 @@ static std::string Number(double value, float step)
 }
 
 // A number with its unit, as the design words it
+// Named Transparency on screen but kept on disk as how solid: shown, and dragged, the other way round
+static bool Transparency(const Item& item)
+{
+    return strcmp(item.id, "mapsolid") == 0 || strcmp(item.id, "crewsolid") == 0;
+}
+
 static std::string Words(const Item& item, double value)
 {
     if (std::isnan(value))
@@ -229,6 +235,8 @@ static std::string Words(const Item& item, double value)
     if (*item.zero != 0 && std::abs(value - item.zeroAt) < 0.000001)
         return item.zero;
     const std::string unit = item.unit;
+    if (Transparency(item))
+        value = 100.0 - value;
     if (unit == "m")
         return Number(value / 100.0, value >= 1000.0 ? 1.0f : 0.1f) + " m";
     if (unit == "s")
@@ -1267,6 +1275,21 @@ static bool BarWithValue(const char* id, ImVec2 at, float width, float& value, f
     return false;
 }
 
+// An item's slider; a Transparency one runs from solid on the left
+static bool ItemBar(const Item& item, const char* id, ImVec2 at, float width, float& value, bool dis,
+                    const std::function<std::string(float)>& words, float valueWidth = 110.0f, float size = 19)
+{
+    const float ends = item.least + item.most;
+    const bool turned = Transparency(item);
+    float place = turned ? ends - value : value;
+    const std::function<std::string(float)> usual = [&](float v) { return Words(item, turned ? ends - v : v); };
+    if (!BarWithValue(id, at, width, place, item.least, item.most, item.step, dis, words ? words : usual, valueWidth,
+                      size))
+        return false;
+    value = turned ? ends - place : place;
+    return true;
+}
+
 static void SliderRow(Canvas& canvas, const char* id, const char* name, const char* under,
                       const std::function<std::string(float)>& words, const char* tag = nullptr, bool dis = false,
                       const char* why = nullptr)
@@ -1276,8 +1299,7 @@ static void SliderRow(Canvas& canvas, const char* id, const char* name, const ch
     const auto at = Row_(canvas, { id, name, under, why, nullptr, tag, &item, dis }, u(28));
     float value = (float) Raw(item);
     const bool off = dis || (item.row != nullptr && !store.Found());
-    const std::function<std::string(float)> usual = [&item](float v) { return Words(item, v); };
-    if (BarWithValue(id, at.at, at.width, value, item.least, item.most, item.step, off, words ? words : usual))
+    if (ItemBar(item, id, at.at, at.width, value, off, words))
         SetNumber(item, value);
     ImGui::PopID();
 }
@@ -1894,14 +1916,14 @@ static void DrawMap(Canvas& canvas)
     const char* why = map ? nullptr : "Needs Minimap and full map";
 
     SwitchRow(canvas, "Features:MINIMAP", "Minimap and full map", "");
-    LookRow(canvas, "maplook", "The maps, the mine board, the crew monitors and this menu");
+    LookRow(canvas, "maplook", "The maps, the mine board, Crew Health and this menu");
     SliderRow(canvas, "mapsize", "Small map size", "", nullptr, nullptr, !map, why);
-    SliderRow(canvas, "mapsolid", "How solid the maps are", "Lower is more see-through", nullptr, nullptr, !map, why);
-    SwitchRow(canvas, "mapminimal", "Bare small map", "No frame: only the plan, the way and your tasks as words",
+    SliderRow(canvas, "mapsolid", "Transparency", "Higher is more see-through", nullptr, nullptr, !map, why);
+    SwitchRow(canvas, "mapminimal", "Minimal Mini Map", "No frame: only the plan, the way and your tasks as words",
               nullptr, !map, why);
-    SwitchRow(canvas, "Features:MAP_TASKS", "Tasks and the way there", "The next step of your contracts, on the map",
+    SwitchRow(canvas, "Features:MAP_TASKS", "Tasks and Location", "The next step of your contracts, on the map",
               nullptr, !map, why);
-    SwitchRow(canvas, "Features:CREW_HUD", "Crew monitors", "Name, health and heartbeat of each crewmate");
+    SwitchRow(canvas, "Features:CREW_HUD", "Crew Health", "Name, health and heartbeat of each crewmate");
     SwitchRow(canvas, "Features:HINTS", "First-time hints", "A short line the first time you reach something new");
     SwitchRow(canvas, "Features:DEATH_SCREEN", "Death screen", "After a death: who, with what, from how far");
 }
@@ -2471,9 +2493,7 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         float value = (float) (Built(item) ? Raw(item) : item.usual);
         if (std::isnan(value))
             value = item.usual;
-        if (BarWithValue(
-                item.id, { cx, middle - u(14) }, controlWidth, value, item.least, item.most, item.step, dead,
-                [&item](float v) { return Words(item, v); }, 84, 16))
+        if (ItemBar(item, item.id, { cx, middle - u(14) }, controlWidth, value, dead, {}, 84, 16))
             SetNumber(item, value);
         break;
     }
@@ -3028,7 +3048,7 @@ static const std::vector<Entry>& Index()
         { TabMap, "Features:MINIMAP", "Minimap and full map", "", "" },
         { TabMap, "maplook", "Theme", "", "theme hull chart scope" },
         { TabMap, "mapsize", "Small map size", "", "" },
-        { TabMap, "Features:CREW_HUD", "Crew monitors", "", "health" },
+        { TabMap, "Features:CREW_HUD", "Crew Health", "", "health" },
         { TabMap, "Features:HINTS", "First-time hints", "", "" },
         { TabMap, "Features:DEATH_SCREEN", "Death screen", "", "" },
         { TabMenu, "10476", "Menu key", "Opens and closes this menu", "home insert" },
