@@ -455,11 +455,11 @@ static const Item items_sharp_5[] = {
     { "8291", 's', "Texture Strength", "Brings out fine texture, even with Strength at 0", "", 0.0f, 3.0f, 0.01f, 1.5f, "%.2f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::OptiSharpenTexture>::cfg, 0, false },
     { "8295", 'b', "Light", "Fine texture, light", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "8299", 'b', "Strong", "Fine texture, strong", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "8320", 'o', "Limiter Preset", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "PRODUCTION|LOW-P OFF|ALL OFF", values_8, nullptr, nullptr, &Of<&Config::LimiterPreset>::cfg, 0, false },
+    { "8320", 'o', "Limiter Preset", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "PRODUCTION|LOW-P OFF|ALL OFF", values_8, nullptr, nullptr, nullptr, 0, false },
     { "8333", 's', "Strength PRODUCTION", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 0.001f, 0.4f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "8333-2", 's', "Strength LOW-P OFF", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 0.001f, 0.4f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "8333-3", 's', "Strength ALL OFF", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 0.001f, 0.4f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "8341", 'c', "Show Preset Name", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::LimiterShowPreset>::cfg, 0, false },
+    { "8341", 'c', "Show Preset Name", "For OptiScaler's testers", "x:only in OptiScaler test builds", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "8348", 'o', "Debug View", "Shows what the sharpener changes in place of the picture", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Normal|Sharpening map|Change magnitude", values_8, nullptr, nullptr, &Of<&Config::OptiSharpenDebugView>::cfg, 0, false },
     { "8357", 'b', "Reset OptiSharpen Values", "Puts the OptiSharpen settings back", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
