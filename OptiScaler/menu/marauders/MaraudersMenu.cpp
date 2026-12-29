@@ -2279,8 +2279,11 @@ struct Framed
 static const char* NoInput(int index)
 {
     const auto out = Config::Instance()->FGOutput.value_or_default();
-    if (index == 3 || index == 5) // DLSSG via Nvngx, FSR 3.0 FG
-        return "our mod does not provide it";
+    // Older ways of handing over what the entry named does
+    if (index == 3) // DLSSG via Nvngx
+        return "superseded by DLSSG via Streamline";
+    if (index == 5) // FSR 3.0 FG
+        return "superseded by FSR 3.1 FG";
     if ((index == 2 && out == FGOutput::DLSSG) || (index == 6 && out == FGOutput::XeFG))
         return "it can't also make the frames";
     if (index == 2)
