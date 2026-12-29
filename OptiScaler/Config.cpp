@@ -951,6 +951,13 @@ bool Config::Reload(std::filesystem::path iniPath)
             }
         }
 
+        // Marauders PvE: XeFG makes no frames in full screen, so the game is held borderless from its start
+        if (FGEnabled.value_or_default() && FGInput.value_or_default() == FGInput::Upscaler &&
+            FGOutput.value_or_default() == FGOutput::XeFG)
+        {
+            FGXeFGForceBorderless.set_volatile_value(true);
+        }
+
         return true;
     }
 

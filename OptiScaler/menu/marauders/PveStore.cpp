@@ -1,6 +1,7 @@
 // Marauders PvE menu, added to OptiScaler in 2026. GPL-3.0, like OptiScaler: see LICENSE.
 #include "pch.h"
 #include "PveStore.h"
+#include "MenuData.h"
 
 #include <algorithm>
 #include <cmath>
@@ -92,6 +93,7 @@ void Store::Refresh(double nowMs)
     _readAt = nowMs;
     _texts.clear();
     _parsed.clear();
+    _version++;
 }
 
 std::filesystem::path Store::Path(const std::string& file) const
@@ -165,6 +167,7 @@ bool Store::Write(const std::string& file, const std::string& text)
 
     _texts[file] = text;
     _parsed.erase(file);
+    _version++;
     return true;
 }
 
@@ -369,6 +372,7 @@ bool Store::Remove(const char* file)
     std::filesystem::remove(Path(file), error);
     _texts.erase(file);
     _parsed.erase(file);
+    _version++;
     if (error)
         _trouble = std::string("Couldn't remove ") + file;
     return !error;

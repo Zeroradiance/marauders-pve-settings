@@ -45,39 +45,9 @@ struct Row
     const char* options; // Split by |
     const char* values;  // What is written for each option
     When when;
-    const char* needs;   // Id of the switch that has to be on
-    const char* only;    // dx11, nvidia or hull
-    const char* blocked; // Why it can't be used
 };
 
-struct Card
-{
-    const char* title;
-    const Row* rows;
-    int count;
-};
-
-struct Page
-{
-    const char* id;
-    const char* name;
-    const char* group;
-    bool thisPc; // Otherwise it counts for everyone in the raid
-    const Card* cards;
-    int count;
-};
-
-struct PresetValue
-{
-    const char* id;
-    float value;
-};
-
-struct Difficulty
-{
-    const char* name;
-    const PresetValue* values; // Ends with a null id
-};
+struct Difficulty;
 
 std::vector<std::string> Split(const char* text);
 
@@ -89,6 +59,8 @@ class Store
     bool Find(const std::filesystem::path& gameFolder);
     bool Found() const { return !_root.empty(); }
     void Refresh(double nowMs);
+    // Goes up when what was read may have changed, so what is worked out from it can be kept
+    unsigned Version() const { return _version; }
 
     float Number(const Row& row);
     int Choice(const Row& row);
@@ -131,6 +103,7 @@ class Store
     std::map<std::string, std::string> _texts;
     std::map<std::string, Lines> _parsed;
     double _readAt = -1.0e9;
+    unsigned _version = 1;
     std::string _trouble;
 };
 } // namespace Marauders

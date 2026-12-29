@@ -1,6 +1,11 @@
 // Marauders PvE menu, added to OptiScaler in 2026. GPL-3.0, like OptiScaler: see LICENSE.
+//
+// The design: seven tabs, each with an Everyday page and named Advanced pages. Everything saves by itself.
+// Settings.inl holds what is on the Advanced pages, MenuUi the drawing.
 #include "pch.h"
 #include "MaraudersMenu.h"
+#include "MenuData.h"
+#include "MenuUi.h"
 #include "PveStore.h"
 
 #include <Config.h>
@@ -13,546 +18,254 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <filesystem>
+#include <limits>
+#include <optional>
 #include <sstream>
+#include <tuple>
+#include <type_traits>
 
 namespace Marauders
 {
-struct Found
+// A value of OptiScaler's settings as a number
+template <auto Member> struct Of
 {
-    const char* label;
-    const char* page;
-    const char* card;
-    const char* more;
+    static auto& Value() { return Config::Instance()->*Member; }
+    using Type = typename std::remove_reference_t<decltype(Config::Instance()->*Member)>::value_type;
+
+    static bool Has() { return Value().has_value(); }
+
+    static double Usual()
+    {
+        auto copy = Value();
+        copy.reset();
+        if constexpr (requires { copy.value_or_default(); })
+            return static_cast<double>(copy.value_or_default());
+        else
+            return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    static double Get()
+    {
+        auto& value = Value();
+        return value.has_value() ? static_cast<double>(value.value()) : Usual();
+    }
+
+    static void Set(double number) { Value() = std::optional<Type>(static_cast<Type>(number)); }
+    static void Reset() { Value() = std::optional<Type>(); }
+
+    static constexpr Cfg cfg { &Has, &Get, &Set, &Reset, &Usual };
 };
 
-#include "PveRows.inl"
+#include "Settings.inl"
 
+using Ui::u;
+using Ui::Weight;
+
+// STATE -----------------------------
 enum Tab
 {
     TabPicture,
-    TabPve,
-    TabOptiScaler,
+    TabRate,
+    TabRaid,
+    TabCrew,
+    TabMap,
     TabDebug,
-    TabCredits,
+    TabMenu,
     TabCount,
 };
 
-static constexpr const char* kTabs[TabCount] = { "Picture", "PvE", "OptiScaler", "Debug", "Credits" };
-static constexpr const char* FramesPage = "frames";
-static constexpr const char* PresetsPage = "presets";
-static constexpr const char* DebugPage = "debug";
+static constexpr const char* kTabNames[TabCount] = { "Picture",     "Frame rate", "Raid", "Crew",
+                                                     "Map and HUD", "Debug",      "Menu" };
+static constexpr const char* kTabIds[TabCount] = { "picture", "rate", "raid", "crew", "map", "debug", "menu" };
+
+// A change that counts from the next game start
+struct Waiting
+{
+    std::string name;
+    std::string from;
+    std::string to;
+    std::function<void()> undo;
+};
+
+enum class Popup
+{
+    None,
+    Difficulty,
+    Todo,
+    ResetPage,
+};
+
+struct Entry
+{
+    std::string label;
+    std::string where;
+    std::string help;
+    std::string words; // Small letters
+    int tab;
+    int mode;
+    const char* page;
+    const char* row;
+};
+
+struct MenuState
+{
+    int tab = TabPicture;
+    int mode[TabCount] {};
+    const char* page[TabCount] {};
+    char query[96] {};
+    std::string hot; // The row a search result leads to
+    double hotUntil = 0.0;
+    bool scrollToHot = false;
+    bool dirty = false; // OptiScaler's settings wait to be saved
+    double changedAt = 0.0;
+    double refusedUntil = 0.0;
+    std::vector<Waiting> waiting;
+    Popup popup = Popup::None;
+    bool popupOpen = false;
+    int asked = 0; // The difficulty waiting for a yes
+    const char* keyWaiting = nullptr;
+    bool customSize = false;
+    std::string dragged; // The bar being moved
+    float dragLow = 0.0f;
+    float dragHigh = 0.0f;
+    const Item* help = nullptr; // Pointed at, for the help line
+    bool pad = false;
+    bool focusFind = false;
+    bool scrollTop = false;
+};
 
 static Store store;
-static bool looked = false;
-static int tab = TabPicture;
-static std::string pvePage = FramesPage;
-static std::string optiPage = "upscaler";
-static char query[96] {};
-static std::string target; // The row a search result leads to
-static double targetUntil = 0.0;
-static bool scrollToTarget = false;
-static bool unsaved = false;
-static bool customSize = false;
-static std::string draggedRow;
-static float draggedValue = 0.0f;
-static int lookColors = 0;
+static MenuState menu;
+static Host* host = nullptr; // While drawing
 
-// LOOK -----------------------------
-struct Palette
+static const Ui::Palette& C() { return Ui::Colors(); }
+
+// SMALL THINGS -----------------------------
+static void FindFolder()
 {
-    ImVec4 back, plate, line, text, dim, accent, good, ink;
-};
-
-static ImVec4 Rgb(uint32_t rgb, float alpha = 1.0f)
-{
-    return { ((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, alpha };
-}
-
-static const Palette& Colors()
-{
-    // Hull plate, field chart and helm scope, as the map has them
-    static const Palette palettes[] = {
-        { Rgb(0x110d0d), Rgb(0x1c1716), Rgb(0x46332e), Rgb(0xece3d3), Rgb(0xb0a196), Rgb(0xff8a24), Rgb(0x7fbf8f),
-          Rgb(0x170c02) },
-        { Rgb(0xdcd1b0), Rgb(0xcfc3a1), Rgb(0x9a8c6c), Rgb(0x221c14), Rgb(0x4a402e), Rgb(0xa3271c), Rgb(0x2f6b3b),
-          Rgb(0xf3ecd8) },
-        { Rgb(0x0c1512), Rgb(0x15130e), Rgb(0x4f4028), Rgb(0xf0e2b6), Rgb(0xc9c2a8), Rgb(0xffb347), Rgb(0x8fe0b0),
-          Rgb(0x1d1406) },
-    };
-    static const Row look = []
-    {
-        Row row {};
-        row.type = 'o';
-        row.keep = Keep::File;
-        row.key = "config/map_look.txt";
-        row.values = "hull|chart|scope";
-        return row;
-    }();
-    return palettes[std::clamp(store.Choice(look), 0, 2)];
-}
-
-static ImVec4 Fade(ImVec4 color, float alpha)
-{
-    color.w = alpha;
-    return color;
-}
-
-static ImVec4 Mix(const ImVec4& a, const ImVec4& b, float t)
-{
-    return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, 1.0f };
-}
-
-void PushLook(double nowMs, float scale)
-{
-    if (!looked)
-    {
-        looked = true;
-        if (store.Find(Util::DllPath().parent_path()) || store.Find(Util::ExePath().parent_path()))
-            LOG_INFO("Marauders menu: our mod's folder was found");
-        else
-            LOG_WARN("Marauders menu: our mod's folder was not found, PvE settings can't be changed");
-    }
-    store.Refresh(nowMs);
-
-    const auto& c = Colors();
-    const auto raised = Mix(c.plate, c.text, 0.08f);
-    const auto lifted = Mix(c.plate, c.accent, 0.28f);
-    const std::pair<ImGuiCol, ImVec4> colors[] = {
-        { ImGuiCol_Text, c.text },
-        { ImGuiCol_TextDisabled, c.dim },
-        { ImGuiCol_WindowBg, Fade(c.plate, 0.95f) },
-        { ImGuiCol_ChildBg, Fade(c.back, 0.0f) },
-        { ImGuiCol_PopupBg, Fade(c.back, 0.99f) },
-        { ImGuiCol_Border, c.line },
-        { ImGuiCol_FrameBg, c.back },
-        { ImGuiCol_FrameBgHovered, raised },
-        { ImGuiCol_FrameBgActive, lifted },
-        { ImGuiCol_ScrollbarBg, Fade(c.back, 0.0f) },
-        { ImGuiCol_ScrollbarGrab, c.line },
-        { ImGuiCol_ScrollbarGrabHovered, Mix(c.line, c.accent, 0.4f) },
-        { ImGuiCol_ScrollbarGrabActive, c.accent },
-        { ImGuiCol_CheckMark, c.accent },
-        { ImGuiCol_SliderGrab, c.accent },
-        { ImGuiCol_SliderGrabActive, Mix(c.accent, c.text, 0.3f) },
-        { ImGuiCol_Button, raised },
-        { ImGuiCol_ButtonHovered, lifted },
-        { ImGuiCol_ButtonActive, Mix(c.plate, c.accent, 0.5f) },
-        { ImGuiCol_Header, lifted },
-        { ImGuiCol_HeaderHovered, Mix(c.plate, c.accent, 0.4f) },
-        { ImGuiCol_HeaderActive, Mix(c.plate, c.accent, 0.5f) },
-        { ImGuiCol_Separator, c.line },
-        { ImGuiCol_ResizeGrip, c.line },
-        { ImGuiCol_ResizeGripHovered, c.accent },
-        { ImGuiCol_ResizeGripActive, c.accent },
-        { ImGuiCol_PlotLines, c.accent },
-        { ImGuiCol_TableBorderLight, Fade(c.line, 0.6f) },
-        { ImGuiCol_TableBorderStrong, c.line },
-        { ImGuiCol_NavCursor, c.good },
-    };
-    lookColors = (int) std::size(colors);
-    for (const auto& [slot, color] : colors)
-        ImGui::PushStyleColor(slot, color);
-
-    // Square, like a plate
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f * scale, 4.0f * scale));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f * scale, 6.0f * scale));
-}
-
-void PopLook()
-{
-    ImGui::PopStyleVar(9);
-    ImGui::PopStyleColor(lookColors);
-}
-
-// PIECES -----------------------------
-struct Sized
-{
-    Sized(const Host& host, float times) : _on(host.sizedFonts)
-    {
-        if (_on)
-            ImGui::PushFontSize(std::round(ImGui::GetFontSize() * times));
-    }
-    ~Sized()
-    {
-        if (_on)
-            ImGui::PopFontSize();
-    }
-
-  private:
-    bool _on;
-};
-
-static void Wrapped(const char* text, const ImVec4& color)
-{
-    if (text == nullptr || *text == 0)
+    static bool looked = false;
+    if (looked)
         return;
-    ImGui::PushStyleColor(ImGuiCol_Text, color);
-    ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(text); // Never a format: names and help hold % signs
-    ImGui::PopTextWrapPos();
-    ImGui::PopStyleColor();
+    looked = true;
+    if (store.Find(Util::DllPath().parent_path()) || store.Find(Util::ExePath().parent_path()))
+        LOG_INFO("Marauders menu: our mod's folder was found");
+    else
+        LOG_WARN("Marauders menu: our mod's folder was not found, PvE settings can't be changed");
 }
 
-static void Dim(const char* text) { Wrapped(text, Colors().dim); }
-static void Warn(const char* text) { Wrapped(text, Colors().accent); }
-
-static const char* WhenText(When when)
-{
-    switch (when)
-    {
-    case When::Raid:
-        return "Next raid";
-    case When::Start:
-        return "Next game start";
-    default:
-        return "";
-    }
-}
-
-static void CardTitle(const Host& host, const char* title)
-{
-    ImGui::Spacing();
-    if (title == nullptr || *title == 0)
-        return;
-    Sized size(host, 1.15f);
-    ImGui::PushStyleColor(ImGuiCol_Text, Colors().accent);
-    ImGui::TextUnformatted(title);
-    ImGui::PopStyleColor();
-}
-
-static bool BeginRows(const Host& host, const char* id)
-{
-    if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_NoSavedSettings))
-        return false;
-    ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("set", ImGuiTableColumnFlags_WidthFixed, 330.0f * host.scale);
-    return true;
-}
-
-// The words on the left; the caller draws the control in the next column
-static void Words(const Host& host, const char* id, const char* label, const char* help, const char* when,
-                  const char* why)
-{
-    ImGui::TableNextRow();
-    ImGui::TableSetColumnIndex(0);
-
-    if (target == id && host.nowMs < targetUntil)
-    {
-        ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(Fade(Colors().accent, 0.25f)));
-        if (scrollToTarget)
-            ImGui::SetScrollHereY(0.4f);
-        scrollToTarget = false;
-    }
-
-    ImGui::AlignTextToFramePadding();
-    ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(label);
-    ImGui::PopTextWrapPos();
-    if (when != nullptr && *when != 0)
-    {
-        ImGui::SameLine();
-        if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(when).x)
-            ImGui::NewLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, Colors().accent);
-        ImGui::TextUnformatted(when);
-        ImGui::PopStyleColor();
-    }
-    Dim(help);
-    Warn(why);
-    ImGui::TableSetColumnIndex(1);
-}
-
-// Choices side by side. Returns the one pressed, or -1.
-static int Segments(const char* id, const std::vector<std::string>& labels, int chosen,
-                    const std::vector<bool>& off = {})
-{
-    int pressed = -1;
-    const float gap = 2.0f;
-    const float width = (ImGui::GetContentRegionAvail().x - gap * (float) (labels.size() - 1)) / (float) labels.size();
-
-    ImGui::PushID(id);
-    for (int i = 0; i < (int) labels.size(); i++)
-    {
-        if (i > 0)
-            ImGui::SameLine(0.0f, gap);
-        const bool on = i == chosen;
-        const bool disabled = i < (int) off.size() && off[i];
-        if (on)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Button, Colors().accent);
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Colors().accent);
-            ImGui::PushStyleColor(ImGuiCol_Text, Colors().ink);
-        }
-        ImGui::BeginDisabled(disabled);
-        ImGui::PushID(i);
-        if (ImGui::Button(labels[i].c_str(), ImVec2(width, 0.0f)))
-            pressed = i;
-        ImGui::PopID();
-        ImGui::EndDisabled();
-        if (on)
-            ImGui::PopStyleColor(3);
-    }
-    ImGui::PopID();
-    return pressed;
-}
-
-static bool FitsSegments(const std::vector<std::string>& labels)
-{
-    if (labels.size() > 4)
-        return false;
-    const float each = ImGui::GetContentRegionAvail().x / (float) std::max<size_t>(labels.size(), 1);
-    return std::all_of(
-        labels.begin(), labels.end(), [each](const std::string& label)
-        { return ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f < each; });
-}
-
-static bool Switch(const char* id, bool& on)
-{
-    ImGui::PushID(id);
-    const bool changed = ImGui::Checkbox(on ? "On" : "Off", &on);
-    ImGui::PopID();
-    return changed;
-}
-
-// ROWS OF OUR OWN FILES -----------------------------
-static const Row* FindRow(const char* id)
+static const Item* FindItem(const char* id)
 {
     for (const auto& page : kPages)
         for (int c = 0; c < page.count; c++)
-            for (int r = 0; r < page.cards[c].count; r++)
-                if (strcmp(page.cards[c].rows[r].id, id) == 0)
-                    return &page.cards[c].rows[r];
+            for (int i = 0; i < page.cards[c].count; i++)
+                if (strcmp(page.cards[c].items[i].id, id) == 0)
+                    return &page.cards[c].items[i];
+    for (const auto& card : kDebugCards)
+        for (int i = 0; i < card.count; i++)
+            if (strcmp(card.items[i].id, id) == 0)
+                return &card.items[i];
     return nullptr;
 }
 
-static bool Upscaling()
+// The settings of the Everyday pages, looked up once. The ids are string literals.
+static const Item& ById(const char* id)
 {
-    const auto mode = store.Upscaler("mode", "off");
-    return mode != "off" && mode != "watch";
+    static std::vector<std::pair<const char*, const Item*>> known;
+    for (const auto& [key, item] : known)
+        if (strcmp(key, id) == 0)
+            return *item;
+    static const Item none { "", 'p', "", "", "", 0, 1, 1, 0, "%.0f", "", "", 0, "" };
+    const Item* found = FindItem(id);
+    if (found == nullptr)
+        return none;
+    known.push_back({ found->id, found });
+    return *found;
 }
 
-static bool SizeOverridden()
+// Splits the options of an item in place, in held
+static std::vector<const char*> Parts(const char* options, std::string& held)
 {
-    auto config = Config::Instance();
-    return config->UpscaleRatioOverrideEnabled.value_or_default() ||
-           config->QualityRatioOverrideEnabled.value_or_default();
+    held = options;
+    std::vector<const char*> parts;
+    size_t from = 0;
+    while (!held.empty())
+    {
+        parts.push_back(held.c_str() + from);
+        const auto at = held.find('|', from);
+        if (at == std::string::npos)
+            break;
+        held[at] = 0;
+        from = at + 1;
+    }
+    return parts;
 }
 
-// Where two settings meet: which one wins, and whether this one does nothing now
-static const char* Meeting(const Row& row, bool& idle)
+static std::string Number(double value, float step)
 {
-    const std::string id = row.id;
-    if (id == "Features:TAAU" && Upscaling())
-    {
-        idle = true;
-        return "Held on while an upscaler draws";
-    }
-    if (id == "Features:RENDER_SCALE" && Upscaling())
-    {
-        idle = true;
-        return "No effect while an upscaler draws: Quality wins";
-    }
-    if ((id == "preset" || id == "scale") && SizeOverridden())
-    {
-        idle = true;
-        return "The size fixed on OptiScaler's Size and scaling page wins";
-    }
-    if (id == "preset" && !store.Upscaler("scale", "").empty())
-        return "Size of your own, below, wins";
-    if (id == "Features:SHARPEN" && Upscaling() && Config::Instance()->OverrideSharpness.value_or_default() &&
-        Config::Instance()->Sharpness.value_or_default() > 0.0f && store.Number(row) > 0.0f)
-        return "Adds to Sharpness on the Picture page. Use one";
-    if (id == "modbias" && Config::Instance()->MipmapBiasOverride.has_value() && store.Number(row) != 0.0f)
-        return "OptiScaler's Mipmap Bias is set too. Use one";
-    if (id == "modaniso" && Config::Instance()->AnisotropyOverride.has_value() && store.Number(row) > 0.0f)
-        return "OptiScaler's Anisotropic Filtering is set too. Use one";
-    if (id == "Features:UNLIMITED_FPS" && store.On(row) && Config::Instance()->FramerateLimit.value_or_default() > 0.0f)
-        return "The FPS limit on OptiScaler's Frame rate page still holds";
-    return nullptr;
+    const int digits = step >= 1.0f ? 0 : step >= 0.1f ? 1 : step >= 0.01f ? 2 : 3;
+    char text[48];
+    snprintf(text, sizeof(text), "%.*f", digits, value);
+    return text;
 }
 
-static void Control(const Row& row, const Host& host)
+// A number with its unit, as the design words it
+static std::string Words(const Item& item, double value)
 {
-    ImGui::SetNextItemWidth(-FLT_MIN);
-
-    switch (row.type)
-    {
-    case 'c':
-    {
-        bool on = row.keep == Keep::None ? row.usual >= 0.5f : store.On(row);
-        if (Switch("switch", on))
-            store.SetNumber(row, on ? 1.0f : 0.0f);
-        break;
-    }
-    case 's':
-    {
-        const bool dragged = draggedRow == row.id;
-        float value = dragged ? draggedValue : store.Number(row);
-        const bool zero = *row.zero != 0 && std::abs(value - row.zeroAt) < row.step * 0.5f;
-        if (ImGui::SliderFloat("##value", &value, row.least, row.most, zero ? row.zero : row.format,
-                               ImGuiSliderFlags_AlwaysClamp))
-        {
-            draggedRow = row.id;
-            draggedValue = row.least + std::round((value - row.least) / row.step) * row.step;
-        }
-        // Written once it is let go, not on every frame of the pull
-        if (ImGui::IsItemDeactivatedAfterEdit() && draggedRow == row.id)
-        {
-            store.SetNumber(row, draggedValue);
-            draggedRow.clear();
-        }
-        break;
-    }
-    case 'o':
-    {
-        const auto labels = Split(row.options);
-        const int chosen = store.Choice(row);
-        if (FitsSegments(labels))
-        {
-            if (const int pressed = Segments("choice", labels, chosen); pressed >= 0)
-                store.SetChoice(row, pressed);
-        }
-        else if (ImGui::BeginCombo("##choice",
-                                   chosen >= 0 && chosen < (int) labels.size() ? labels[chosen].c_str() : ""))
-        {
-            for (int i = 0; i < (int) labels.size(); i++)
-            {
-                if (ImGui::Selectable(labels[i].c_str(), i == chosen))
-                    store.SetChoice(row, i);
-            }
-            ImGui::EndCombo();
-        }
-        break;
-    }
-    case 'b':
-        if (strcmp(row.id, "f9-again") == 0)
-        {
-            const bool failed = store.Exists(row.key);
-            ImGui::BeginDisabled(!failed);
-            if (ImGui::Button(failed ? "Try again" : "Nothing to try again", ImVec2(-FLT_MIN, 0.0f)))
-                store.Remove(row.key);
-            ImGui::EndDisabled();
-        }
-        else if (strcmp(row.id, "f9-dump") == 0)
-        {
-            if (ImGui::Button("Save it", ImVec2(-FLT_MIN, 0.0f)))
-                store.Touch(row.key);
-        }
-        else
-        {
-            ImGui::Button("Not available yet", ImVec2(-FLT_MIN, 0.0f));
-        }
-        break;
-    default:
-        if (strcmp(row.id, "modenow") == 0)
-            Dim(host.drawing ? host.upscalerName.c_str() : "The game's own, or nothing to upscale here");
-        else if (row.keep == Keep::Bridge)
-            Dim(store.LastLine(row.key).c_str());
-        break;
-    }
+    if (std::isnan(value))
+        return "Auto";
+    if (*item.zero != 0 && std::abs(value - item.zeroAt) < 0.000001)
+        return item.zero;
+    const std::string unit = item.unit;
+    if (unit == "m")
+        return Number(value / 100.0, value >= 1000.0 ? 1.0f : 0.1f) + " m";
+    if (unit == "s")
+        return Number(value, item.step) + " s";
+    if (unit == "deg")
+        return Number(value, item.step) + "\xC2\xB0";
+    if (unit == "x")
+        return Number(value, item.step) + "x";
+    if (unit == "m2")
+        return Number(value, 1.0f) + " m2";
+    if (unit == "%")
+        return Number(value, item.step) + "%";
+    if (unit == "pct")
+        return Number(std::round(value * 100.0), 1.0f) + "%";
+    char text[64];
+    snprintf(text, sizeof(text), item.format, value);
+    return text;
 }
 
-static void DrawRow(const Row& row, const Host& host)
+static void Changed()
 {
-    ImGui::PushID(row.id);
-
-    bool idle = false;
-    std::string why = row.blocked;
-    if (why.empty() && *row.only != 0)
-    {
-        const std::string only = row.only;
-        if (only == "dx11" && host.dx12)
-            why = "Only under DirectX 11";
-        else if (only == "nvidia" && !host.rtx)
-            why = "Needs an NVIDIA RTX card";
-        else if (only == "hull" && store.Choice(*FindRow("maplook")) != 0)
-            why = "Needs Look: Hull plate";
-    }
-    if (why.empty() && *row.needs != 0)
-    {
-        if (const auto on = FindRow(row.needs); on != nullptr && !store.On(*on))
-            why = std::string("Needs ") + on->label;
-    }
-    const bool off = !why.empty() || (!store.Found() && row.keep != Keep::None);
-    if (why.empty())
-    {
-        if (const auto met = Meeting(row, idle))
-            why = met;
-    }
-
-    Words(host, row.id, row.label, row.help, WhenText(row.when), why.c_str());
-
-    const bool changed = store.Changed(row);
-    if (changed)
-    {
-        if (ImGui::Button("Back"))
-            store.Reset(row);
-        ImGui::SetItemTooltip("Back to the usual");
-        ImGui::SameLine();
-    }
-    ImGui::BeginDisabled(off || idle);
-    Control(row, host);
-    ImGui::EndDisabled();
-
-    ImGui::PopID();
+    menu.dirty = true;
+    menu.changedAt = host != nullptr ? host->nowMs : 0.0;
 }
 
-static void DrawCards(const Page& page, const Host& host)
+// Keeps the list of what waits for the next start. Changing back takes the line out.
+static void Wait(const char* name, const std::string& before, const std::string& after, std::function<void()> undo)
 {
-    for (int c = 0; c < page.count; c++)
+    for (auto it = menu.waiting.begin(); it != menu.waiting.end(); ++it)
     {
-        const auto& card = page.cards[c];
-        CardTitle(host, card.title);
-        ImGui::PushID(c);
-        if (BeginRows(host, "rows"))
-        {
-            for (int r = 0; r < card.count; r++)
-                DrawRow(card.rows[r], host);
-            ImGui::EndTable();
-        }
-        ImGui::PopID();
+        if (it->name != name)
+            continue;
+        it->to = after;
+        if (it->to == it->from)
+            menu.waiting.erase(it);
+        return;
     }
+    if (before != after)
+        menu.waiting.push_back({ name, before, after, std::move(undo) });
 }
 
-static int ChangedOn(const Page& page)
-{
-    int changed = 0;
-    for (int c = 0; c < page.count; c++)
-        for (int r = 0; r < page.cards[c].count; r++)
-            changed += store.Changed(page.cards[c].rows[r]) ? 1 : 0;
-    return changed;
-}
-
-// FRAME GENERATION -----------------------------
-static bool StreamlineThere(double nowMs)
-{
-    static bool there = false;
-    static double lookedAt = -1.0e9;
-    if (nowMs - lookedAt > 2000.0)
-    {
-        lookedAt = nowMs;
-        std::error_code error;
-        const auto folder = std::filesystem::path(Config::Instance()->MainDllPath.value_or(L".")) / L"streamline";
-        there = std::filesystem::exists(folder / L"sl.interposer.dll", error) &&
-                std::filesystem::exists(folder / L"nvngx_dlssg.dll", error);
-    }
-    return there;
-}
-
+// LIVE VALUES -----------------------------
 static bool FramesOn()
 {
     auto config = Config::Instance();
-    return config->FGEnabled.value_or_default() && config->FGInput.value_or_default() == FGInput::Upscaler &&
+    return config->FGEnabled.value_or_default() && config->FGInput.value_or_default() != FGInput::NoFG &&
            config->FGOutput.value_or_default() != FGOutput::NoFG;
 }
+
+static int FrameMaker() { return FramesOn() ? (int) Config::Instance()->FGOutput.value_or_default() : 0; }
 
 // XeFG makes no frames in exclusive full screen, so the game is held borderless while it is the one at work
 static void HoldBorderless()
@@ -563,16 +276,406 @@ static void HoldBorderless()
     if (wanted && !config->FGXeFGForceBorderless.value_or_default())
     {
         config->FGXeFGForceBorderless = true;
-        unsaved = true;
+        Changed();
     }
     else if (!wanted && held)
     {
         config->FGXeFGForceBorderless.reset();
+        Changed();
     }
     held = wanted;
 }
 
-static void SetFrames(FGOutput output, const Host& host)
+static std::string UpscalerMode() { return store.Upscaler("mode", "off"); }
+
+static bool Upscaling()
+{
+    const auto mode = UpscalerMode();
+    return mode != "off" && mode != "watch";
+}
+
+static bool SizeOverridden()
+{
+    auto config = Config::Instance();
+    return config->UpscaleRatioOverrideEnabled.value_or_default() ||
+           config->QualityRatioOverrideEnabled.value_or_default();
+}
+
+// The number the item holds now
+static double Raw(const Item& item)
+{
+    if (item.row != nullptr)
+        return item.row->type == 'o' ? store.Choice(*item.row) : store.Number(*item.row);
+    if (item.cfg != nullptr)
+        return item.cfg->get();
+    return item.usual;
+}
+
+// Which of the options is chosen
+static int Choice(const Item& item)
+{
+    const std::string id = item.id;
+    auto config = Config::Instance();
+
+    if (id == "4081")
+    {
+        switch (host->picked)
+        {
+        case Pick::Fsr4:
+            return 0;
+        case Pick::Fsr3:
+            return 1;
+        case Pick::XeSS:
+            return 2;
+        case Pick::Fsr2:
+            return 3;
+        case Pick::DLSS:
+            return 4;
+        default:
+            return -1;
+        }
+    }
+    if (id == "4272")
+        return config->FfxUpscalerIndex.value_or_default();
+    if (id == "4310")
+    {
+        if (config->FsrNonLinearPQ.value_or_default())
+            return 3;
+        if (config->FsrNonLinearSRGB.value_or_default())
+            return 2;
+        return config->FsrNonLinearColorSpace.value_or_default() ? 1 : 0;
+    }
+    if (id == "8141")
+    {
+        if (!config->RcasEnabled.value_or_default())
+            return 0;
+        return 1 + (int) config->SharpnessShader.value_or_default();
+    }
+    if (id == "5908" || id == "6685")
+        return FramesOn() ? 1 : 0;
+    if (id == "6203")
+        return !FramesOn() ? 0 : std::clamp(config->FGXeFGInterpolationCount.value_or_default(), 1, 3);
+    if (id == "6397")
+        return !FramesOn() ? 0 : std::clamp(config->FGDLSSGInterpolationCount.value_or_default(), 1, 3);
+    if (id == "6466")
+        return !FramesOn() ? 0 : std::clamp(config->FGFlipMeterInterpolationCount.value_or_default(), 1, 3);
+
+    if (item.row != nullptr)
+        return store.Choice(*item.row);
+
+    if (item.cfg != nullptr)
+    {
+        const double value = item.cfg->get();
+        if (item.values == nullptr)
+            return std::isnan(value) ? 0 : (int) value;
+        std::string held;
+        const int count = (int) Parts(item.options, held).size();
+        for (int i = 0; i < count; i++)
+        {
+            if (std::isnan(item.values[i]) ? std::isnan(value) : std::abs(item.values[i] - value) < 0.5)
+                return i;
+        }
+        return -1;
+    }
+    return (int) item.usual;
+}
+
+static bool On(const Item& item) { return Raw(item) >= 0.5; }
+static bool On(const char* id) { return On(ById(id)); }
+
+// Is the setting one the menu can change at all
+static bool Built(const Item& item)
+{
+    static const char* specials[] = { "4081", "4272", "4310", "8141", "5908", "6685",
+                                      "6203", "6397", "6466", "7658", "7667" };
+    if (item.row != nullptr)
+        return true;
+    for (const auto id : specials)
+        if (strcmp(item.id, id) == 0)
+            return true;
+    return item.cfg != nullptr;
+}
+
+// Why an item does nothing now. dead: it is dimmed.
+struct Why
+{
+    const char* fixed = nullptr;
+    char own[160] {};
+    bool dead = false;
+    const char* text() const { return own[0] != 0 ? own : fixed; }
+};
+
+static int Method()
+{
+    auto config = Config::Instance();
+    return config->RcasEnabled.value_or_default() ? 1 + (int) config->SharpnessShader.value_or_default() : 0;
+}
+
+// Is what a setting needs there
+static bool Met(const std::string& name)
+{
+    auto config = Config::Instance();
+    const bool fsr4 = host->picked == Pick::Fsr4;
+    const bool fsr3 = host->picked == Pick::Fsr3;
+    const auto out = config->FGOutput.value_or_default();
+
+    if (name == "fsr")
+        return fsr3 || fsr4;
+    if (name == "fsr4")
+        return fsr4;
+    if (name == "fsr3")
+        return fsr3;
+    if (name == "xessi")
+        return host->intel && host->picked == Pick::XeSS;
+    if (name == "dlss" || name == "nvidia")
+        return host->picked == Pick::DLSS;
+    if (name == "sharpon")
+        return config->OverrideSharpness.value_or_default();
+    if (name == "method")
+        return Method() > 0;
+    if (name == "mas")
+        return Method() > 0 && On("8181");
+    if (name == "rcas")
+        return Method() == 1;
+    if (name == "contrast")
+        return Method() == 1 && On("8438");
+    if (name == "da")
+        return Method() == 2 || Method() == 3;
+    if (name == "baba")
+        return Method() == 4;
+    if (name == "opti")
+        return Method() == 5;
+    if (name == "ratioall")
+        return config->UpscaleRatioOverrideEnabled.value_or_default();
+    if (name == "ratioq")
+        return config->QualityRatioOverrideEnabled.value_or_default();
+    if (name == "mip")
+        return config->MipmapBiasOverride.has_value();
+    if (name == "dxgi")
+        return !config->VsyncThroughVulkan.value_or_default();
+    if (name == "vkpresent")
+        return config->VsyncThroughVulkan.value_or_default();
+    if (name == "lfx1")
+        return (int) config->LowLatencyOutput.value_or_default() == 2;
+    if (name == "fg" || name == "optifg")
+        return FramesOn();
+    if (name == "fsrfg")
+        return FramesOn() && out == FGOutput::FSRFG;
+    if (name == "dlssgout")
+        return FramesOn() && out == FGOutput::DLSSG;
+    if (name == "xefg")
+        return FramesOn() && out == FGOutput::XeFG;
+    if (name == "poscustom")
+        return Choice(ById("9395")) == 6;
+    if (name == "typecustom")
+        return Choice(ById("9424")) == 7;
+    if (name == "shadow")
+        return Choice(ById("9795")) > 0;
+    if (name == "customtab")
+        return On("11081");
+    if (name == "dx11")
+        return !host->dx12;
+    if (name == "dx12" || name == "dx12own")
+        return host->dx12;
+    if (name == "otherinput")
+        return false;
+    if (name == "hull")
+        return Choice(ById("maplook")) == 0;
+    return true;
+}
+
+static const char* MissingText(const std::string& name)
+{
+    static constexpr std::pair<const char*, const char*> texts[] = {
+        { "fsr", "Needs FSR" },
+        { "fsr4", "Needs FSR 4" },
+        { "fsr3", "Needs FSR 3.1" },
+        { "xessi", "Needs XeSS on an Intel card" },
+        { "dlss", "Needs DLSS, on an NVIDIA RTX card" },
+        { "nvidia", "Needs DLSS, on an NVIDIA RTX card" },
+        { "sharpon", "Needs Override" },
+        { "method", "Needs a Method other than the upscaler's own" },
+        { "mas", "Needs Motion Adaptive Sharpness" },
+        { "rcas", "Needs Method: RCAS" },
+        { "contrast", "Needs Contrast Enabled" },
+        { "da", "Needs Method: Depth Aware" },
+        { "baba", "Needs Method: Neural (BaBa)" },
+        { "opti", "Needs Method: OptiSharpen" },
+        { "ratioall", "Needs Override all" },
+        { "ratioq", "Needs Override per quality preset" },
+        { "mip", "Needs a bias set" },
+        { "dxgi", "Needs V-Sync Through: DXGI" },
+        { "vkpresent", "Needs V-Sync Through: Vulkan" },
+        { "lfx1", "Needs Output: LatencyFleX 1" },
+        { "fg", "Needs frame generation on" },
+        { "optifg", "Needs frame generation on" },
+        { "fsrfg", "Needs FSR as the maker" },
+        { "dlssgout", "Needs DLSS as the maker" },
+        { "xefg", "Needs XeFG as the maker" },
+        { "poscustom", "Needs Overlay Position: Custom" },
+        { "typecustom", "Needs Overlay Type: Custom" },
+        { "shadow", "Needs Text Shadow" },
+        { "customtab", "Needs Show Custom tab" },
+        { "dx11", "Only under DirectX 11" },
+        { "dx12", "Only under DirectX 12" },
+        { "dx12own", "Only under DirectX 12" },
+        { "otherinput", "No effect: our mod talks to OptiScaler as DLSS" },
+        { "hull", "Needs Look: Hull plate" },
+    };
+    for (const auto& [key, text] : texts)
+        if (name == key)
+            return text;
+    return "";
+}
+
+static Why WhyOf(const char* cond)
+{
+    Why why;
+    if (cond == nullptr || cond[0] == 0 || cond[1] != ':')
+        return why;
+    const std::string name = cond + 2;
+    if (cond[0] == 'x')
+    {
+        snprintf(why.own, sizeof(why.own), "No effect here: %s", name.c_str());
+        why.dead = true;
+    }
+    else if (cond[0] == 'w')
+    {
+        if (name.find("Not tried") == std::string::npos && !name.empty())
+        {
+            snprintf(why.own, sizeof(why.own), "%c%s", (char) std::toupper((unsigned char) name[0]), name.c_str() + 1);
+        }
+    }
+    else if (!Met(name))
+    {
+        const bool maker = name == "fg" || name == "fsrfg" || name == "dlssgout" || name == "xefg" || name == "optifg";
+        why.fixed = maker && !host->dx12 ? "Only under DirectX 12" : MissingText(name);
+        why.dead = true;
+    }
+    return why;
+}
+
+// Where two settings meet: which one wins, and whether this one does nothing now
+static const char* Meeting(const Item& item, bool& dead)
+{
+    const std::string id = item.id;
+    auto config = Config::Instance();
+    if (id == "8107")
+    {
+        if (Raw(ById("Features:SHARPEN")) > 0.0 && config->OverrideSharpness.value_or_default() &&
+            config->Sharpness.value_or_default() > 0.0f)
+            return "Adds to the game's Sharpen, below. Use one";
+    }
+    if (id == "scale" && SizeOverridden())
+    {
+        dead = true;
+        return "Override all, above, wins";
+    }
+    if (id == "preset" && SizeOverridden())
+    {
+        dead = true;
+        return "Override all wins";
+    }
+    if (id == "Features:RENDER_SCALE" && Upscaling())
+    {
+        dead = true;
+        return "No effect while an upscaler is on";
+    }
+    if (id == "Features:TAAU" && Upscaling())
+    {
+        dead = true;
+        return "Held on while an upscaler is on";
+    }
+    if (id == "6301" && FrameMaker() == (int) FGOutput::XeFG)
+    {
+        dead = true;
+        return "Held on while XeFG makes the frames";
+    }
+    return nullptr;
+}
+
+// CHANGING -----------------------------
+static std::string ValueText(const Item& item)
+{
+    switch (item.type)
+    {
+    case 'c':
+    case 'r':
+    case 'R':
+        return On(item) ? "On" : "Off";
+    case 'o':
+    case 'm':
+    {
+        std::string held;
+        const auto parts = Parts(item.options, held);
+        const int chosen = Choice(item);
+        return chosen >= 0 && chosen < (int) parts.size() ? parts[chosen] : "";
+    }
+    case 'g':
+        return item.row != nullptr && item.row2 != nullptr
+                   ? Words(item, store.Number(*item.row)) + " to " + Words(item, store.Number(*item.row2))
+                   : std::string();
+    case 'k':
+        return item.cfg != nullptr ? host->keyName((int) item.cfg->get()) : std::string();
+    default:
+        return Words(item, Raw(item));
+    }
+}
+
+// What is needed to tell, and to undo, a change that waits for the next start
+struct Change
+{
+    std::string before;
+    std::function<void()> undo;
+};
+
+static Change Before(const Item& item)
+{
+    Change change;
+    // Our own files count at once or say so on the page; only OptiScaler's settings are kept for the foot
+    if (item.when != 's' || item.cfg == nullptr)
+        return change;
+    change.before = ValueText(item);
+    const Cfg* cfg = item.cfg;
+    const bool had = cfg->has();
+    const double old = had ? cfg->get() : 0.0;
+    change.undo = [cfg, had, old]
+    {
+        if (had)
+            cfg->set(old);
+        else
+            cfg->reset();
+        Changed();
+    };
+    return change;
+}
+
+static void After(const Item& item, Change& change)
+{
+    if (item.when == 's' && item.cfg != nullptr)
+        Wait(item.label, change.before, ValueText(item), std::move(change.undo));
+    if (item.cfg != nullptr)
+        Changed();
+    if (item.reinit)
+        host->reinit();
+}
+
+static void SetNumber(const Item& item, double value)
+{
+    auto change = Before(item);
+    if (item.row != nullptr)
+        store.SetNumber(*item.row, (float) value);
+    else if (item.cfg != nullptr)
+    {
+        if (std::isnan(value))
+            item.cfg->reset();
+        else
+            item.cfg->set(value);
+    }
+    After(item, change);
+}
+
+static void SetFrames(FGOutput output)
 {
     auto config = Config::Instance();
     if (output == FGOutput::NoFG)
@@ -587,761 +690,2926 @@ static void SetFrames(FGOutput output, const Host& host)
         config->FGEnabled = true;
         // NVIDIA's own runs on its cards only; elsewhere the replacement OptiScaler comes with makes the frames
         if (output == FGOutput::DLSSG)
-            config->FGNvngxReplacement = host.rtx ? FGNvngxReplacement::None : FGNvngxReplacement::Nukems;
+            config->FGNvngxReplacement = host->rtx ? FGNvngxReplacement::None : FGNvngxReplacement::Nukems;
         // The HUD ghosts without it. Someone who turned it off keeps it off.
         if (!config->FGHUDFix.has_value())
             config->FGHUDFix = true;
     }
     HoldBorderless();
-    unsaved = true;
+    Changed();
 }
 
-static void FramesChoice(const Host& host)
+static void SetCount(CustomOptional<int>& count, int index)
 {
-    static const FGOutput outputs[] = { FGOutput::NoFG, FGOutput::FSRFG, FGOutput::XeFG, FGOutput::DLSSG };
-    const auto now = Config::Instance()->FGOutput.value_or_default();
-    int chosen = FramesOn() ? -1 : 0;
-    for (int i = 1; i < 4 && chosen < 0; i++)
-        chosen = outputs[i] == now ? i : chosen;
-
-    const bool blocked = !host.dx12;
-    const int pressed = Segments("frames", { "Off", "FSR", "XeFG", "DLSSG" }, chosen,
-                                 { false, blocked, blocked, blocked || !StreamlineThere(host.nowMs) });
-    if (pressed >= 0 && pressed != chosen)
-        SetFrames(outputs[pressed], host);
+    auto config = Config::Instance();
+    config->FGEnabled = index > 0;
+    if (index > 0)
+        count = index;
+    host->fgChanged();
+    Changed();
 }
 
-static std::string FramesWhy(const Host& host)
+static void SetChoice(const Item& item, int index)
 {
-    if (!host.dx12)
-        return "Needs DirectX 12. Choose it on PvE, The game's picture";
-    if (!Upscaling())
-        return "Needs an upscaler: the frames are made from what it is given";
+    const std::string id = item.id;
+    auto config = Config::Instance();
 
-    auto& state = State::Instance();
-    const bool wanted = FramesOn();
-    const bool running = state.activeFgInput == FGInput::Upscaler && state.activeFgOutput != FGOutput::NoFG;
-    if (wanted != running || (wanted && state.activeFgOutput != Config::Instance()->FGOutput.value_or_default()))
-        return "Press Save Settings, then start the game again";
-    return {};
-}
-
-static void DrawFrames(const Host& host)
-{
-    CardTitle(host, "Frame generation");
-    if (BeginRows(host, "rows"))
+    if (id == "4081")
     {
-        ImGui::PushID("by");
-        Words(
-            host, "frames-by", "Made by",
-            "Puts a made frame after each drawn one: smoother to look at, with a little more delay on mouse and keys. "
-            "FSR and XeFG run on any card",
-            WhenText(When::Start), FramesWhy(host).c_str());
-        FramesChoice(host);
-        if (!StreamlineThere(host.nowMs))
-            Dim("DLSSG needs NVIDIA's files, from the launcher");
-        else if (!host.rtx)
-            Dim("On this card DLSSG makes its frames with FSR");
-        if (FramesOn() && Config::Instance()->FGOutput.value_or_default() == FGOutput::XeFG)
-            Dim("XeFG makes no frames in full screen, so the game is held borderless");
-        ImGui::PopID();
+        static const Pick picks[] = { Pick::Fsr4, Pick::Fsr3, Pick::XeSS, Pick::Fsr2, Pick::DLSS };
+        if (index >= 0 && index < 5 && host->pick(picks[index]))
+            Changed();
+        return;
+    }
 
-        ImGui::PushID("hud");
-        Words(host, "frames-hud", "Keep the HUD steady",
-              "Without it the HUD ghosts as you turn. OptiScaler calls it HUDFix", "", "");
-        bool steady = Config::Instance()->FGHUDFix.value_or_default();
-        ImGui::BeginDisabled(!host.dx12);
-        if (Switch("steady", steady))
+    auto change = Before(item);
+    if (id == "4272")
+    {
+        config->FfxUpscalerIndex = index;
+        Changed();
+    }
+    else if (id == "4310")
+    {
+        config->FsrNonLinearSRGB = index == 2;
+        config->FsrNonLinearPQ = index == 3;
+        config->FsrNonLinearColorSpace = index > 0;
+        Changed();
+    }
+    else if (id == "8141")
+    {
+        config->RcasEnabled = index > 0;
+        if (index > 0)
+            config->SharpnessShader = (SharpenShader) (index - 1);
+        Changed();
+    }
+    else if (id == "5908" || id == "6685")
+    {
+        config->FGEnabled = index > 0;
+        host->fgChanged();
+        Changed();
+    }
+    else if (id == "6203")
+        SetCount(config->FGXeFGInterpolationCount, index);
+    else if (id == "6397")
+        SetCount(config->FGDLSSGInterpolationCount, index);
+    else if (id == "6466")
+        SetCount(config->FGFlipMeterInterpolationCount, index);
+    else if (item.row != nullptr)
+        store.SetChoice(*item.row, index);
+    else if (item.cfg != nullptr)
+    {
+        const double value = item.values != nullptr ? item.values[index] : (double) index;
+        if (std::isnan(value))
+            item.cfg->reset();
+        else
+            item.cfg->set(value);
+    }
+    After(item, change);
+}
+
+static void ResetItem(const Item& item)
+{
+    if (item.row != nullptr)
+    {
+        if (item.type == 'b' || item.type == 't')
+            return;
+        store.Reset(*item.row);
+        if (item.row2 != nullptr)
+            store.Reset(*item.row2);
+    }
+    else if (item.cfg != nullptr)
+    {
+        if (item.type == 'I')
         {
-            Config::Instance()->FGHUDFix = steady;
-            unsaved = true;
+            for (int i = 0; i < 3; i++)
+                if (item.cfg[i].reset != nullptr)
+                    item.cfg[i].reset();
+            Changed();
+            return;
         }
-        ImGui::EndDisabled();
-        ImGui::PopID();
-        ImGui::EndTable();
+        if (!item.cfg->has())
+            return;
+        auto change = Before(item);
+        item.cfg->reset();
+        After(item, change);
     }
-
-    CardTitle(host, "What the frames are made from");
-    if (BeginRows(host, "inputs"))
-    {
-        struct Input
-        {
-            const char* id;
-            const char* name;
-            const char* about;
-            bool ready;
-        };
-        static const Input inputs[] = {
-            { "in-upscaler", "What the upscaler is given",
-              "OptiFG. Seen working in raids with FSR and XeFG, each with DLSS, FSR and XeSS input", true },
-            { "in-fsrfg", "FSR frame generation input",
-              "Our mod would hand over a picture without the HUD, so the HUD needs no fixing", false },
-            { "in-dlssg", "DLSSG input", "The same through NVIDIA's Streamline", false },
-        };
-        for (const auto& input : inputs)
-        {
-            ImGui::PushID(input.id);
-            Words(host, input.id, input.name, input.about, "", input.ready ? "" : "Not built yet");
-            ImGui::BeginDisabled(!input.ready);
-            if (input.ready)
-                Wrapped(FramesOn() ? "In use" : "Used when frame generation is on", Colors().good);
-            else
-                ImGui::Button("Not available yet", ImVec2(-FLT_MIN, 0.0f));
-            ImGui::EndDisabled();
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
-    }
-    ImGui::Spacing();
-    Dim("Every other frame generation setting is under OptiScaler, Frame generation.");
 }
 
-// PRESETS -----------------------------
-static void DrawPresets(const Host& host)
+static bool OwnChange(const Item& item)
 {
-    static int asked = -1; // The one waiting for a yes, 100 for start over
-    CardTitle(host, "Difficulty");
-    Dim("Sets how everyone fights. What you changed on the other pages goes back to the usual first; switches such as "
-        "the "
-        "map and hints stay. Counts from the next game start.");
-    ImGui::BeginDisabled(!store.Found());
-    for (int i = 0; i < (int) std::size(kDifficulties); i++)
-    {
-        if (i > 0)
-            ImGui::SameLine();
-        if (ImGui::Button(kDifficulties[i].name))
-            asked = i;
-    }
-    CardTitle(host, "Start over");
-    if (ImGui::Button("Put every PvE setting back"))
-        asked = 100;
-    ImGui::EndDisabled();
+    return item.row != nullptr && (store.Changed(*item.row) || (item.row2 != nullptr && store.Changed(*item.row2)));
+}
 
-    if (asked >= 0)
+// DIFFICULTY -----------------------------
+struct Level
+{
+    int closest = 1; // The difficulty the settings are nearest to
+    int own = 0;     // How many differ from it
+};
+
+static Level CurrentLevel()
+{
+    static Level level;
+    static unsigned version = 0;
+    if (version == store.Version())
+        return level;
+    version = store.Version();
+
+    int best = std::numeric_limits<int>::max();
+    for (int d = 0; d < (int) std::size(kDifficulties); d++)
     {
-        ImGui::Spacing();
-        Warn(asked == 100 ? "Put every PvE setting back to the usual, switches too?"
-                          : (std::string("Use ") + kDifficulties[asked].name + " and drop your own changes?").c_str());
-        if (ImGui::Button("Yes"))
+        int differs = 0;
+        for (const auto& page : kPages)
         {
-            asked == 100 ? store.ResetAll() : store.ApplyDifficulty(kDifficulties[asked]);
-            asked = -1;
+            for (int c = 0; c < page.count; c++)
+            {
+                for (int i = 0; i < page.cards[c].count; i++)
+                {
+                    for (const Row* row : { page.cards[c].items[i].row, page.cards[c].items[i].row2 })
+                    {
+                        // The switches under Features stay whatever the difficulty
+                        if (row == nullptr || row->keep != Keep::Tuning || strncmp(row->key, "Features:", 9) == 0)
+                            continue;
+                        float wanted = row->usual;
+                        for (auto value = kDifficulties[d].values; value->id != nullptr; value++)
+                        {
+                            if (strcmp(value->id, row->key) == 0)
+                                wanted = value->value;
+                        }
+                        differs += std::abs(store.Number(*row) - wanted) > 0.0005f ? 1 : 0;
+                    }
+                }
+            }
         }
-        ImGui::SameLine();
-        if (ImGui::Button("No"))
-            asked = -1;
+        // Normal when nothing tells them apart
+        if (differs < best || (differs == best && d == 1))
+        {
+            best = differs;
+            level = { d, differs };
+        }
     }
+    return level;
+}
 
-    CardTitle(host, "Your own presets");
-    Dim("Save and load them in the launcher, on the Bots page, for now.");
+// DRAWING PIECES -----------------------------
+struct Canvas
+{
+    ImDrawList* draw;
+    float x; // Left edge of what is drawn now
+    float y; // The next free line
+    float w;
+};
+
+static Canvas Begin(float padX, float padY)
+{
+    Canvas canvas;
+    canvas.draw = ImGui::GetWindowDrawList();
+    const auto at = ImGui::GetCursorScreenPos();
+    canvas.x = at.x + u(padX);
+    canvas.y = at.y + u(padY);
+    canvas.w = ImGui::GetContentRegionAvail().x - u(padX) * 2.0f;
+    return canvas;
+}
+
+// Tells the scrolling child how tall what was drawn is
+static void End(const Canvas& canvas, float padY)
+{
+    ImGui::SetCursorScreenPos({ canvas.x, canvas.y + u(padY) });
+    ImGui::Dummy({ 1.0f, 1.0f });
+}
+
+static void Line(ImDrawList* draw, float x, float y, float w, ImU32 color)
+{
+    draw->AddRectFilled({ x, y }, { x + w, y + std::max(1.0f, std::floor(Ui::Scale())) }, color);
+}
+
+static float Paragraph(Canvas& canvas, const char* text, ImU32 color, float size, Weight weight = Weight::Regular)
+{
+    const auto taken = Ui::Text(canvas.draw, { canvas.x, canvas.y }, color, text, size, weight, canvas.w);
+    canvas.y += taken.y;
+    return taken.y;
+}
+
+// Lights the row a search led to, and scrolls to it
+static void Hot(const Canvas& canvas, const char* id, float top, float height)
+{
+    if (menu.hot != id || host->nowMs > menu.hotUntil)
+        return;
+    const ImVec2 from { canvas.x - u(6), top };
+    const ImVec2 size { canvas.w + u(12), height };
+    Ui::Box(canvas.draw, from, size, Ui::Fade(C().flare, 0.16f), C().flare);
+    if (menu.scrollToHot)
+    {
+        ImGui::SetScrollFromPosY(top + height * 0.5f - ImGui::GetWindowPos().y, 0.4f);
+        menu.scrollToHot = false;
+    }
+}
+
+// The under button that sets one of our settings back
+static bool BackButton(const char* id, float x, float y)
+{
+    const float width = Ui::Measure("Back", 13).x + u(16);
+    ImGui::PushID(id);
+    const auto hit = Ui::Area("back", { x, y }, { width, u(20) });
+    ImGui::PopID();
+    auto draw = ImGui::GetWindowDrawList();
+    Ui::Box(draw, { x, y }, { width, u(20) }, C().back, hit.hovered || hit.focused ? C().flare : C().line);
+    Ui::TextCentred(draw, { x, y }, { x + width, y + u(20) }, C().flare, "Back", 13);
+    return hit.pressed;
+}
+
+// EVERYDAY ROWS -----------------------------
+struct RowSpec
+{
+    const char* id = "";
+    const char* name = "";
+    const char* under = "";
+    const char* why = nullptr;  // Orange, in place of the under words
+    const char* good = nullptr; // Green, in place of the under words
+    const char* tag = nullptr;
+    const Item* back = nullptr; // Gets a Back button while changed
+    bool dis = false;
+};
+
+struct Placed
+{
+    ImVec2 at;
+    float width;
+};
+
+// Text on the left, control on the right. Returns where the control goes.
+static Placed Row_(Canvas& canvas, const RowSpec& spec, float controlHeight, float extra = 0.0f)
+{
+    const float control = u(620);
+    const float textWidth = canvas.w - control - u(20);
+    const char* under = spec.why != nullptr ? spec.why : spec.good != nullptr ? spec.good : spec.under;
+
+    const float nameHeight = Ui::Measure(spec.name, 19).y;
+    const float smallHeight = *under != 0 ? Ui::Measure(under, 16, Weight::Regular, textWidth).y : 0.0f;
+    const float height = std::max({ u(70), nameHeight + smallHeight + u(20), controlHeight + extra + u(20) });
+    const float top = canvas.y;
+
+    Line(canvas.draw, canvas.x, top, canvas.w, C().line);
+    Hot(canvas, spec.id, top, height);
+
+    const float y = top + std::floor((height - nameHeight - smallHeight) * 0.5f);
+    const auto name = Ui::Text(canvas.draw, { canvas.x, y }, spec.dis ? C().off : C().bone, spec.name, 19,
+                               Weight::Regular, textWidth);
+    float x = canvas.x + name.x + u(8);
+    const float badge = y + std::floor((nameHeight - u(20)) * 0.5f);
+    if (spec.tag != nullptr)
+        x += Ui::Tag(canvas.draw, { x, badge }, spec.tag) + u(8);
+    if (spec.back != nullptr && OwnChange(*spec.back) && BackButton(spec.id, x, badge))
+        ResetItem(*spec.back);
+    Ui::Text(canvas.draw, { canvas.x, y + nameHeight },
+             spec.why != nullptr    ? C().flare
+             : spec.good != nullptr ? C().patina
+             : spec.dis             ? C().off
+                                    : C().dim,
+             under, 16, Weight::Regular, textWidth);
+
+    canvas.y += height;
+    return { { canvas.x + canvas.w - control, top + std::floor((height - controlHeight - extra) * 0.5f) }, control };
+}
+
+static int Choices(const Placed& at, const char* id, std::initializer_list<const char*> labels, int chosen,
+                   unsigned off = 0, bool allOff = false)
+{
+    return Ui::Segments(id, at.at, at.width, u(42), labels.begin(), (int) labels.size(), chosen, off, 18, allOff);
+}
+
+// A bar with its value beside it. True once let go after a change; value holds what to write.
+static bool BarWithValue(const char* id, ImVec2 at, float width, float& value, float least, float most, float step,
+                         bool dis, const std::function<std::string(float)>& words, float valueWidth = 110.0f,
+                         float size = 19)
+{
+    const bool dragged = menu.dragged == id;
+    float shown = dragged ? menu.dragLow : value;
+    bool letGo = false;
+    const float bar = width - u(valueWidth) - u(8);
+    const bool moving = Ui::Bar(id, at, { bar, u(28) }, shown, least, most, step, dis, letGo);
+    if (moving)
+    {
+        menu.dragged = id;
+        menu.dragLow = shown;
+    }
+    const auto text = words(shown);
+    Ui::TextRight(ImGui::GetWindowDrawList(), { at.x + bar, at.y }, { at.x + width, at.y + u(28) },
+                  dis ? C().off : C().bone, text.c_str(), size);
+    // Written once it is let go, not on every frame of the pull
+    if (letGo || (dragged && !moving))
+    {
+        const bool changed = std::abs(shown - value) > 0.00001f;
+        menu.dragged.clear();
+        value = shown;
+        return changed;
+    }
+    return false;
+}
+
+static void SliderRow(Canvas& canvas, const char* id, const char* name, const char* under,
+                      const std::function<std::string(float)>& words, const char* tag = nullptr, bool dis = false,
+                      const char* why = nullptr)
+{
+    const Item& item = ById(id);
+    ImGui::PushID(id);
+    const auto at = Row_(canvas, { id, name, under, why, nullptr, tag, &item, dis }, u(28));
+    float value = (float) Raw(item);
+    const bool off = dis || (item.row != nullptr && !store.Found());
+    const std::function<std::string(float)> usual = [&item](float v) { return Words(item, v); };
+    if (BarWithValue(id, at.at, at.width, value, item.least, item.most, item.step, off, words ? words : usual))
+        SetNumber(item, value);
+    ImGui::PopID();
+}
+
+static void SwitchRow(Canvas& canvas, const char* id, const char* name, const char* under, const char* tag = nullptr,
+                      bool dis = false, const char* why = nullptr)
+{
+    const Item& item = ById(id);
+    ImGui::PushID(id);
+    const auto at = Row_(canvas, { id, name, under, why, nullptr, tag, &item, dis }, u(42));
+    const bool on = On(item);
+    if (Ui::Switch("sw", at.at, on, dis || (item.row != nullptr && !store.Found())))
+        SetNumber(item, on ? 0.0 : 1.0);
+    ImGui::PopID();
+}
+
+static void StepRow(Canvas& canvas, const char* id, const char* name, const char* under, const char* tag)
+{
+    const Item& item = ById(id);
+    ImGui::PushID(id);
+    const auto at = Row_(canvas, { id, name, under, nullptr, nullptr, tag, &item, false }, u(42));
+    std::string held;
+    const auto parts = Parts(item.options, held);
+    const int count = (int) parts.size();
+    const int chosen = std::clamp(Choice(item), 0, std::max(count - 1, 0));
+    const int step = Ui::Stepper("step", at.at, { at.width, u(42) }, count > 0 ? parts[chosen] : "", !store.Found());
+    if (step != 0 && count > 0)
+        SetChoice(item, (chosen + step + count) % count);
+    ImGui::PopID();
 }
 
 // PICTURE -----------------------------
-static void DrawPicture(Host& host)
+struct Quality
+{
+    const char* name;
+    const char* value;
+    float ratio;
+};
+static constexpr Quality kQualities[] = { { "Native AA", "native", 1.0f },
+                                          { "Quality", "quality", 1.5f },
+                                          { "Balanced", "balanced", 1.7f },
+                                          { "Performance", "performance", 2.0f } };
+
+static void PickQuality(int index)
+{
+    auto config = Config::Instance();
+    menu.customSize = false;
+    std::vector<std::pair<std::string, std::string>> values { { "preset", kQualities[index].value }, { "scale", "" } };
+    if (!Upscaling())
+        values.push_back({ "mode", "dlss" });
+    store.SetUpscaler(values);
+    // A size fixed in OptiScaler would win over the one just picked
+    if (SizeOverridden())
+    {
+        config->UpscaleRatioOverrideEnabled = false;
+        config->QualityRatioOverrideEnabled = false;
+        Changed();
+        host->reinit();
+    }
+}
+
+static void PickCustom()
+{
+    auto config = Config::Instance();
+    menu.customSize = true;
+    if (config->UpscaleRatioOverrideEnabled.value_or_default())
+        return;
+    const auto preset = store.Upscaler("preset", "quality");
+    float ratio = 1.5f;
+    for (const auto& quality : kQualities)
+        ratio = preset == quality.value ? quality.ratio : ratio;
+    config->UpscaleRatioOverrideValue = ratio;
+    config->UpscaleRatioOverrideEnabled = true;
+    Changed();
+    host->reinit();
+}
+
+// 0 the game's, 1 calmer, -1 something of one's own
+static int Edges()
+{
+    auto config = Config::Instance();
+    if (!config->MipmapBiasOverride.has_value() && !config->AnisotropyOverride.has_value())
+        return 0;
+    return std::abs(config->MipmapBiasOverride.value_or(0.0f) - 0.5f) < 0.001f &&
+                   config->AnisotropyOverride.value_or(0) == 16
+               ? 1
+               : -1;
+}
+
+static void SetEdges(int index)
+{
+    const int before = Edges();
+    if (before == index)
+        return;
+    host->setEdges(index == 1);
+    Changed();
+    Wait("Stairs and thin edges", before == 1 ? "Calmer" : "The game's", index == 1 ? "Calmer" : "The game's",
+         [before]
+         {
+             host->setEdges(before == 1);
+             Changed();
+         });
+}
+
+static void PickUpscaler(int index)
+{
+    static const Pick picks[] = { Pick::Fsr4, Pick::Fsr3, Pick::XeSS, Pick::DLSS };
+    if (index == 0)
+    {
+        store.SetUpscaler({ { "mode", "off" } });
+        return;
+    }
+    if (host->pick(picks[index - 1]))
+    {
+        store.SetUpscaler({ { "mode", "dlss" } }); // Our mod hands the picture to OptiScaler
+        Changed();
+        menu.refusedUntil = 0.0;
+    }
+    else
+        menu.refusedUntil = host->nowMs + 5000.0;
+}
+
+static void DrawPicture(Canvas& canvas)
 {
     auto config = Config::Instance();
     const auto display = ImGui::GetIO().DisplaySize;
+    const bool found = store.Found();
+    const bool off = !Upscaling();
 
-    if (!store.Found())
-        Warn("Our mod's folder was not found, so Quality can't be changed here. Start the game from the launcher.");
-
-    CardTitle(host, "Quality");
-    Dim("How large the game draws before the picture is enlarged. Smaller is faster.");
-
-    struct Quality
+    if (!found)
     {
-        const char* name;
-        const char* value;
-        float ratio;
-    };
-    static const Quality qualities[] = { { "Native AA", "native", 1.0f },
-                                         { "Quality", "quality", 1.5f },
-                                         { "Balanced", "balanced", 1.7f },
-                                         { "Performance", "performance", 2.0f } };
-    const auto preset = store.Upscaler("preset", "quality");
-    const auto own = store.Upscaler("scale", "");
-    const bool overridden = SizeOverridden();
-    const bool custom = customSize || overridden || !own.empty();
+        canvas.y += u(8);
+        Paragraph(canvas, "Our mod was not found, so Quality can't be changed. Start the game from the launcher.",
+                  C().flare, 18);
+    }
 
-    std::vector<std::string> labels;
+    // Quality, the whole width
+    const float top = canvas.y;
+    canvas.y += u(10);
+    Paragraph(canvas, "Quality", found ? C().bone : C().off, 19);
+    char text[160];
+    if (off)
+        snprintf(text, sizeof(text), "Pick a step to turn upscaling on. Now the game draws at full size by itself");
+    else
+        snprintf(text, sizeof(text),
+                 "How large the game draws before the picture is enlarged to %.0fx%.0f. Smaller is faster", display.x,
+                 display.y);
+    Paragraph(canvas, text, C().dim, 16);
+    canvas.y += u(10);
+
+    const auto preset = store.Upscaler("preset", "quality");
+    const bool custom = menu.customSize || SizeOverridden() || !store.Upscaler("scale", "").empty();
+    char sizes[5][32] {};
+    const char* names[5] {};
+    const char* subs[5] {};
     int chosen = custom ? 4 : -1;
     for (int i = 0; i < 4; i++)
     {
-        char text[64];
-        snprintf(text, sizeof(text), "%s\n%.0fx%.0f", qualities[i].name, display.x / qualities[i].ratio,
-                 display.y / qualities[i].ratio);
-        labels.push_back(text);
-        if (!custom && Upscaling() && preset == qualities[i].value)
+        names[i] = kQualities[i].name;
+        snprintf(sizes[i], sizeof(sizes[i]), "%.0fx%.0f", display.x / kQualities[i].ratio,
+                 display.y / kQualities[i].ratio);
+        subs[i] = sizes[i];
+        if (!custom && !off && preset == kQualities[i].value)
             chosen = i;
     }
-    labels.push_back("Custom\nAny size");
+    names[4] = "Custom";
+    float ratio = config->UpscaleRatioOverrideValue.value_or_default();
+    if (config->UpscaleRatioOverrideEnabled.value_or_default())
+        snprintf(sizes[4], sizeof(sizes[4]), "%.0fx%.0f", display.x / ratio, display.y / ratio);
+    else
+        snprintf(sizes[4], sizeof(sizes[4]), "Any size");
+    subs[4] = sizes[4];
+    if (off)
+        chosen = -1;
 
-    ImGui::BeginDisabled(!store.Found());
-    const int pressed = Segments("quality", labels, chosen);
-    ImGui::EndDisabled();
+    const int pressed = Ui::Tiles("quality", { canvas.x, canvas.y }, canvas.w, names, subs, 5, chosen, !found);
+    canvas.y += u(74);
     if (pressed >= 0 && pressed < 4)
-    {
-        customSize = false;
-        std::vector<std::pair<std::string, std::string>> values { { "preset", qualities[pressed].value },
-                                                                  { "scale", "" } };
-        if (!Upscaling())
-            values.push_back({ "mode", "dlss" });
-        store.SetUpscaler(values);
-        // A size fixed in OptiScaler would win over the one just picked
-        if (overridden)
-        {
-            config->UpscaleRatioOverrideEnabled = false;
-            config->QualityRatioOverrideEnabled = false;
-            unsaved = true;
-        }
-    }
+        PickQuality(pressed);
     else if (pressed == 4)
     {
-        customSize = true;
-        if (!overridden)
-        {
-            float ratio = 1.5f;
-            for (const auto& quality : qualities)
-                ratio = preset == quality.value ? quality.ratio : ratio;
-            if (!own.empty())
-                ratio = 100.0f / std::clamp((float) atof(own.c_str()), 50.0f, 100.0f);
-            config->UpscaleRatioOverrideValue = ratio;
-            config->UpscaleRatioOverrideEnabled = true;
-            unsaved = true;
-        }
-    }
-    if (config->UpscaleRatioOverrideEnabled.value_or_default())
-    {
-        float ratio = config->UpscaleRatioOverrideValue.value_or_default();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::SliderFloat("##ratio", &ratio, 1.0f, 2.0f, "Shrink by %.2fx", ImGuiSliderFlags_AlwaysClamp))
-        {
-            config->UpscaleRatioOverrideValue = ratio;
-            unsaved = true;
-        }
+        if (off)
+            PickQuality(1);
+        PickCustom();
     }
 
-    ImGui::Spacing();
-    if (!BeginRows(host, "picture"))
+    if (config->UpscaleRatioOverrideEnabled.value_or_default() && !off)
+    {
+        canvas.y += u(12);
+        const float lead = Ui::Measure("Shrink by", 19).x + u(16);
+        Ui::Text(canvas.draw, { canvas.x, canvas.y }, C().bone, "Shrink by", 19);
+        if (BarWithValue(
+                "ratio", { canvas.x + lead, canvas.y }, canvas.w - lead, ratio, 1.0f, 2.0f, 0.05f, false,
+                [](float v) { return Number(v, 0.01f) + "x"; }, 80))
+        {
+            config->UpscaleRatioOverrideValue = ratio;
+            Changed();
+            host->reinit();
+        }
+        canvas.y += u(28);
+    }
+    canvas.y += u(10);
+    Hot(canvas, "q", top, canvas.y - top);
+
+    {
+        RowSpec spec { "up", "Upscaler",
+                       host->rtx ? "What does the enlarging"
+                                 : "What does the enlarging. DLSS needs an NVIDIA RTX card" };
+        if (host->nowMs < menu.refusedUntil)
+            spec.why = "This PC can't run that one";
+        else if (!off && UpscalerMode() != "dlss")
+            spec.why = "One built into our mod draws now. Pick one here to hand it to OptiScaler";
+        spec.dis = !found;
+        const auto at = Row_(canvas, spec, u(42));
+        int now = 0;
+        if (!off)
+        {
+            now = -1;
+            if (UpscalerMode() == "dlss")
+                now = host->picked == Pick::Fsr4   ? 1
+                      : host->picked == Pick::Fsr3 ? 2
+                      : host->picked == Pick::XeSS ? 3
+                      : host->picked == Pick::DLSS ? 4
+                                                   : -1;
+        }
+        if (const int up =
+                Choices(at, "up", { "Off", "FSR 4", "FSR 3.1", "XeSS", "DLSS" }, now, host->rtx ? 0u : 1u << 4, !found);
+            up >= 0)
+            PickUpscaler(up);
+    }
+
+    {
+        ImGui::PushID("sharp");
+        RowSpec spec { "sharp", "Sharpness", "0 is none" };
+        spec.dis = off;
+        spec.why = off ? "Needs an upscaler" : nullptr;
+        const auto at = Row_(canvas, spec, u(28));
+        float sharpness = config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() : 0.0f;
+        if (BarWithValue("sharp", at.at, at.width, sharpness, 0.0f, 1.0f, 0.01f, off,
+                         [](float v) { return Number(std::round(v * 100.0f), 1.0f) + "%"; }))
+        {
+            config->OverrideSharpness = sharpness > 0.0f;
+            config->Sharpness = sharpness;
+            Changed();
+        }
+        ImGui::PopID();
+    }
+
+    {
+        RowSpec spec { "edges", "Stairs and thin edges",
+                       Edges() >= 0 ? "Calmer shimmers less, with slightly softer textures"
+                                    : "Now something of your own, from the Textures page" };
+        spec.tag = "Next start";
+        const auto at = Row_(canvas, spec, u(42));
+        if (const int edges = Choices(at, "edges", { "The game's", "Calmer" }, Edges()); edges >= 0)
+            SetEdges(edges);
+    }
+
+    SliderRow(canvas, "Features:FOV", "Field of view", "How wide you see. Not tried in the game yet", nullptr,
+              "Next start");
+    SwitchRow(canvas, "Features:MOTION_BLUR", "Motion blur", "Smears the picture as you turn");
+    SwitchRow(canvas, "Features:FP_MASK", "Mask in front of your eyes",
+              "The edge of the mask and goggles you see in raids", "Next start");
+}
+
+// FRAME RATE -----------------------------
+// 0 the game's limit, 1 none, 2 one's own
+static int LimitMode()
+{
+    if (!On("Features:UNLIMITED_FPS"))
+        return 0;
+    return Config::Instance()->FramerateLimit.value_or_default() > 0.0f ? 2 : 1;
+}
+
+static void SetLimit(int mode)
+{
+    auto config = Config::Instance();
+    SetNumber(ById("Features:UNLIMITED_FPS"), mode > 0 ? 1.0 : 0.0);
+    if (mode == 2)
+    {
+        if (config->FramerateLimit.value_or_default() <= 0.0f)
+            config->FramerateLimit = 120.0f;
+    }
+    else
+        config->FramerateLimit = 0.0f;
+    Changed();
+}
+
+// 0 the game's, 1 off, 2 on
+static int Vsync()
+{
+    auto config = Config::Instance();
+    if (config->VsyncThroughVulkan.value_or_default())
+    {
+        if (!config->VulkanPresentMode.has_value())
+            return 0;
+        return config->VulkanPresentMode.value() == 0 ? 1 : 2;
+    }
+    if (!config->ForceVsync.has_value())
+        return 0;
+    return config->ForceVsync.value() ? 2 : 1;
+}
+
+static void SetVsync(int mode)
+{
+    auto config = Config::Instance();
+    static const char* names[] = { "The game's", "Off", "On" };
+    const int before = Vsync();
+    if (before == mode)
         return;
-
-    ImGui::PushID("upscaler");
-    static std::string refused;
-    const bool throughOpti = store.Upscaler("mode", "off") == "dlss";
-    Words(host, "p-upscaler", "Upscaler", "What does the enlarging. DLSS needs an RTX card", "",
-          !refused.empty() ? refused.c_str()
-          : !Upscaling()   ? "Off now. Pick one to turn upscaling on"
-          : !throughOpti   ? "One built into our mod draws now. Pick one to hand it to OptiScaler"
-                           : "");
-    if (const int pick = Segments("pick", { "FSR 3.1", "FSR 4", "XeSS", "DLSS" },
-                                  throughOpti && host.picked != Pick::Other ? (int) host.picked : -1,
-                                  { false, false, false, !host.rtx });
-        pick >= 0)
+    if (config->VsyncThroughVulkan.value_or_default())
     {
-        if (host.pick((Pick) pick))
+        if (mode == 0)
+            config->VulkanPresentMode.reset();
+        else
+            config->VulkanPresentMode = mode == 1 ? 0 : 2; // Immediate or FIFO
+    }
+    else if (mode == 0)
+    {
+        config->ForceVsync.reset();
+        config->OverrideVsync.reset();
+    }
+    else
+    {
+        config->OverrideVsync = true;
+        config->ForceVsync = mode == 2;
+    }
+    Changed();
+    if (!config->VsyncThroughVulkan.value_or_default())
+        Wait("V-Sync", names[before], names[mode], [before] { SetVsync(before); });
+}
+
+static const char* kMakers[] = { "Off", "FSR", "XeFG", "DLSS" };
+static constexpr FGOutput kOutputs[] = { FGOutput::NoFG, FGOutput::FSRFG, FGOutput::XeFG, FGOutput::DLSSG };
+
+static int MakerIndex()
+{
+    const int maker = FrameMaker();
+    for (int i = 0; i < 4; i++)
+        if ((int) kOutputs[i] == maker)
+            return i;
+    return -1;
+}
+
+static void PickMaker(int index)
+{
+    const int before = MakerIndex();
+    if (before == index)
+        return;
+    SetFrames(kOutputs[index]);
+    if (before >= 0)
+        Wait("Frame generation", kMakers[before], kMakers[index], [before] { SetFrames(kOutputs[before]); });
+}
+
+static void DrawRate(Canvas& canvas)
+{
+    auto config = Config::Instance();
+
+    {
+        const int mode = LimitMode();
+        RowSpec spec { "lim", "Frame limit",
+                       mode == 0   ? "The game's own holds you near 120"
+                       : mode == 1 ? "As fast as this PC can"
+                                   : "Holds the game here" };
+        const float extra = mode == 2 ? u(34) : 0.0f;
+        const auto at = Row_(canvas, spec, u(42), extra);
+        if (const int pressed = Choices(at, "lim", { "The game's", "None", "My own" }, mode, 0, !store.Found());
+            pressed >= 0)
+            SetLimit(pressed);
+        if (mode == 2)
         {
-            refused.clear();
-            store.SetUpscaler({ { "mode", "dlss" } }); // Our mod hands the picture to OptiScaler
-            unsaved = true;
+            float limit = config->FramerateLimit.value_or_default();
+            if (BarWithValue("limv", { at.at.x, at.at.y + u(48) }, at.width, limit, 30.0f, 200.0f, 1.0f, false,
+                             [](float v) { return Number(v, 1.0f) + " fps"; }))
+            {
+                config->FramerateLimit = limit;
+                Changed();
+            }
+        }
+    }
+
+    {
+        const int vsync = Vsync();
+        RowSpec spec { "vs", "V-Sync",
+                       vsync == 1   ? "Least delay. The picture may tear"
+                       : vsync == 2 ? "No tearing, a little more delay"
+                                    : "As set in the game's own settings" };
+        if (!config->VsyncThroughVulkan.value_or_default() && vsync != 0)
+            spec.tag = "Next start";
+        const auto at = Row_(canvas, spec, u(42));
+        if (const int pressed = Choices(at, "vs", { "The game's", "Off", "On" }, vsync); pressed >= 0)
+            SetVsync(pressed);
+    }
+
+    {
+        const auto at = Row_(canvas, { "lat", "Low latency", "Less delay between your mouse and the screen" }, u(42));
+        const bool on = (int) config->FN_ForceReflex.value_or_default() != 1;
+        if (Ui::Switch("lat", at.at, on, false))
+        {
+            config->FN_ForceReflex = (ForceReflex) (on ? 1 : 2);
+            Changed();
+        }
+    }
+
+    const bool noUpscaler = !Upscaling();
+    const bool blocked = !host->dx12 || noUpscaler;
+    const int maker = MakerIndex();
+    {
+        RowSpec spec { "fg", "Frame generation",
+                       "A made frame after each drawn one: smoother to look at, a little more delay on the mouse" };
+        spec.tag = "Next start";
+        static char working[96];
+        if (!host->dx12)
+            spec.why = "Needs DirectX 12. Choose it below, then start the game again";
+        else if (noUpscaler)
+            spec.why = "Needs an upscaler: pick one under Picture";
+        else if (FrameMaker() != host->fgRunning)
+            spec.why = FrameMaker() != 0 ? "Starts with the next game start" : "Stops with the next game start";
+        else if (host->fgRunning != 0)
+        {
+            int made = 1;
+            if (host->fgRunning == (int) FGOutput::XeFG)
+                made = std::max(config->FGXeFGInterpolationCount.value_or_default(), 1);
+            else if (host->fgRunning == (int) FGOutput::DLSSG)
+                made = std::max(config->FGDLSSGInterpolationCount.value_or_default(), 1);
+            snprintf(working, sizeof(working), "Working: %.0f drawn, %.0f shown", host->fps, host->fps * (made + 1));
+            spec.good = working;
+        }
+
+        const char* note = nullptr;
+        if (!blocked)
+        {
+            if (maker == 2)
+                note = "XeFG makes no frames in full screen, so the game is held borderless.";
+            else if (maker == 3)
+                note = host->rtx ? "NVIDIA's own, on your card."
+                                 : "On this card OptiScaler stands in for NVIDIA: the frames are made with FSR.";
+            else if (host->dlssgFiles)
+                note = "FSR and XeFG run on any card.";
+            else
+                note = "FSR and XeFG run on any card. DLSS needs NVIDIA's files: get them in the launcher.";
+        }
+        const float extra = note != nullptr ? Ui::Measure(note, 16, Weight::Regular, u(620)).y + u(5) : 0.0f;
+        const auto at = Row_(canvas, spec, u(42), extra);
+        // Off stays open while the rest is out of reach
+        const unsigned off = blocked ? 0b1110u : host->dlssgFiles ? 0u : 1u << 3;
+        if (const int pressed = Choices(at, "fg", { "Off", "FSR", "XeFG", "DLSS" }, blocked ? 0 : maker, off);
+            pressed >= 0)
+            PickMaker(pressed);
+        if (note != nullptr)
+            Ui::Text(canvas.draw, { at.at.x, at.at.y + u(47) }, C().dim, note, 16, Weight::Regular, at.width);
+    }
+
+    {
+        const bool dis = blocked || !FramesOn();
+        RowSpec spec { "hud", "Keep the HUD steady", "Without it the HUD ghosts as you turn" };
+        spec.dis = dis;
+        spec.why = dis ? "Needs frame generation" : maker == 2 ? "Held on while XeFG makes the frames" : nullptr;
+        const auto at = Row_(canvas, spec, u(42));
+        const bool on = config->FGHUDFix.value_or_default() && !dis;
+        if (Ui::Switch("hud", at.at, on, dis || maker == 2))
+        {
+            config->FGHUDFix = !on;
+            Changed();
+        }
+    }
+
+    {
+        const Item& item = ById("directx");
+        const int chosen = Choice(item);
+        const int running = host->dx12 ? 1 : 0;
+        static char under[48];
+        snprintf(under, sizeof(under), "%d is running now", host->dx12 ? 12 : 11);
+        RowSpec spec { "dx", "DirectX",
+                       chosen != running ? under : "12 is newer in this game and needed for frame generation" };
+        spec.tag = "Next start";
+        const auto at = Row_(canvas, spec, u(42));
+        if (const int pressed = Choices(at, "dx", { "11", "12" }, chosen, 0, !store.Found());
+            pressed >= 0 && pressed != chosen)
+        {
+            SetChoice(item, pressed);
+            Wait("DirectX", running == 1 ? "12" : "11", pressed == 1 ? "12" : "11",
+                 [running] { SetChoice(ById("directx"), running); });
+        }
+    }
+
+    {
+        static const FpsOverlay types[] = { FpsOverlay_JustFPS, FpsOverlay_Detailed, FpsOverlay_FullGraph };
+        const auto key = host->keyName(config->FpsShortcutKey.value_or_default());
+        static char under[96];
+        snprintf(under, sizeof(under), "%s shows or hides it", key.c_str());
+        const auto at = Row_(canvas, { "fps", "Frame rate display", under }, u(42));
+        int shown = config->ShowFps.value_or_default() ? -1 : 0;
+        for (int i = 0; i < 3 && shown < 0; i++)
+            shown = config->FpsOverlayType.value_or_default() == types[i] ? i + 1 : shown;
+        if (const int type = Choices(at, "fps", { "Off", "FPS only", "Detailed", "With graphs" }, shown); type >= 0)
+        {
+            config->ShowFps = type > 0;
+            if (type > 0)
+                config->FpsOverlayType = types[type - 1];
+            Changed();
+        }
+    }
+}
+
+// RAID -----------------------------
+static const char* kLevelWords[] = { "Slow to react, poor shots", "The usual", "Quicker, better shots",
+                                     "They rarely miss" };
+
+static void DrawRaid(Canvas& canvas)
+{
+    const auto level = CurrentLevel();
+    const float top = canvas.y;
+    canvas.y += u(10);
+    Paragraph(canvas, "Difficulty", C().bone, 19);
+    char text[96];
+    if (level.own > 0)
+        snprintf(text, sizeof(text), "%s, with %d change%s of your own", kDifficulties[level.closest].name, level.own,
+                 level.own == 1 ? "" : "s");
+    else
+        snprintf(text, sizeof(text), "How well everyone you meet fights");
+    Paragraph(canvas, text, C().dim, 16);
+    canvas.y += u(10);
+
+    char changed[32];
+    if (level.own > 0)
+        snprintf(changed, sizeof(changed), "%d changed", level.own);
+    else
+        snprintf(changed, sizeof(changed), "Change it in Advanced");
+    const char* names[5] {};
+    const char* subs[5] {};
+    for (int i = 0; i < 4; i++)
+    {
+        names[i] = kDifficulties[i].name;
+        subs[i] = kLevelWords[i];
+    }
+    names[4] = "Your own";
+    subs[4] = changed;
+    const int pressed = Ui::Tiles("difficulty", { canvas.x, canvas.y }, canvas.w, names, subs, 5,
+                                  level.own > 0 ? 4 : level.closest, !store.Found());
+    canvas.y += u(84);
+    if (pressed == 4)
+    {
+        menu.mode[TabRaid] = 1;
+        menu.page[TabRaid] = "kinds";
+    }
+    else if (pressed >= 0)
+    {
+        if (level.own > 0)
+        {
+            menu.asked = pressed;
+            menu.popup = Popup::Difficulty;
         }
         else
+            store.ApplyDifficulty(kDifficulties[pressed]);
+    }
+    Hot(canvas, "dif", top, canvas.y - top);
+
+    StepRow(canvas, "length", "Raid length", "", "Next raid");
+    StepRow(canvas, "gate", "Way out opens", "When the space gate arrives", "Next raid");
+    StepRow(canvas, "condition", "Special raid", "Changes some settings for one raid. Yours come back after it",
+            nullptr);
+    SliderRow(canvas, "Spawns:CREWS", "Rival crews", "Fewer is calmer, and runs better",
+              [](float v) { return v < 0.5f ? std::string("All 11") : Number(v, 1.0f); });
+    SliderRow(canvas, "Crews:BARON", "The Red Baron flies", "He hunts every ship he sees",
+              [](float v)
+              {
+                  return v >= 0.999f  ? std::string("Every raid")
+                         : v > 0.001f ? Number(std::round(v * 100.0f), 1.0f) + "%"
+                                      : std::string("Never");
+              });
+    SliderRow(canvas, "Loot:FLOOR_LOOT", "Loot lying around", "1x is the game as made", nullptr);
+    SliderRow(canvas, "Loot:BODY_LOOT", "Loot on bodies", "1x is the game as made", nullptr);
+    SwitchRow(canvas, "Features:KEEP_PROGRESS_ON_DEATH", "Keep contract progress when you die",
+              "Your gear is still lost. Not tried in the game yet");
+}
+
+// CREW -----------------------------
+static void DrawCrew(Canvas& canvas)
+{
+    canvas.y += u(12);
+    Paragraph(canvas, "Your crew", C().bone, 19, Weight::SemiBold);
+    canvas.y += u(6);
+    {
+        RowSpec spec { "crew-list", "Who comes, stays home, works the guns, or is let go", "" };
+        spec.why = "Not built yet. Use the crew list in the lobby";
+        spec.dis = true;
+        const auto at = Row_(canvas, spec, u(42));
+        Ui::Button("mem", at.at, { at.width, u(42) }, "Not built yet", 18, true);
+    }
+    {
+        RowSpec spec { "hire", "Looking for work", "" };
+        spec.why = "Not built yet. Hire in the lobby's crew list";
+        spec.dis = true;
+        const auto at = Row_(canvas, spec, u(42));
+        Ui::Button("hire", at.at, { at.width, u(42) }, "Not built yet", 18, true);
+    }
+
+    canvas.y += u(12);
+    Paragraph(canvas, "Orders", C().bone, 19, Weight::SemiBold);
+    canvas.y += u(6);
+    {
+        RowSpec spec { "crew-hold", "Your crew should", "" };
+        spec.why = "Not built yet. In a raid, press H";
+        spec.dis = true;
+        const auto at = Row_(canvas, spec, u(42));
+        Choices(at, "hold", { "Follow me", "Hold where they are" }, -1, 0, true);
+    }
+    {
+        RowSpec spec { "crew-goto", "Go where I aim", "" };
+        spec.why = "Not built yet. In a raid, press G";
+        spec.dis = true;
+        const auto at = Row_(canvas, spec, u(42));
+        Ui::Button("go", at.at, { u(200), u(42) }, "Go there", 18, true);
+    }
+    SliderRow(canvas, "Your crew:FOLLOW_NEAR", "How close they stay to you", "", nullptr);
+    SliderRow(canvas, "Your crew:BASE_HP", "Their health", "At level 1. Enemies have 100", nullptr);
+}
+
+// MAP AND HUD -----------------------------
+static void LookRow(Canvas& canvas, const char* id, const char* under)
+{
+    const Item& item = ById("maplook");
+    const auto at = Row_(canvas, { id, "Look", under, nullptr, nullptr, nullptr, &item }, u(42));
+    if (const int look =
+            Choices(at, id, { "Hull plate", "Field chart", "Helm scope" }, Choice(item), 0, !store.Found());
+        look >= 0)
+        SetChoice(item, look);
+}
+
+static void DrawMap(Canvas& canvas)
+{
+    const bool map = On("Features:MINIMAP");
+    const char* why = map ? nullptr : "Needs Minimap and full map";
+
+    SwitchRow(canvas, "Features:MINIMAP", "Minimap and full map", "");
+    LookRow(canvas, "maplook", "The maps, the mine board, the crew monitors and this menu");
+    SliderRow(canvas, "mapsize", "Small map size", "", nullptr, nullptr, !map, why);
+    SliderRow(canvas, "mapsolid", "How solid the maps are", "Lower is more see-through", nullptr, nullptr, !map, why);
+    SwitchRow(canvas, "mapminimal", "Bare small map", "No frame: only the plan, the way and your tasks as words",
+              nullptr, !map, why);
+    SwitchRow(canvas, "Features:MAP_TASKS", "Tasks and the way there", "The next step of your contracts, on the map",
+              nullptr, !map, why);
+    SwitchRow(canvas, "Features:CREW_HUD", "Crew monitors", "Name, health and heartbeat of each crewmate");
+    SwitchRow(canvas, "Features:HINTS", "First-time hints", "A short line the first time you reach something new");
+    SwitchRow(canvas, "Features:DEATH_SCREEN", "Who killed you", "After a death: who, with what, from how far");
+}
+
+// MENU -----------------------------
+static void StopWaitingForKey()
+{
+    if (menu.keyWaiting != nullptr)
+    {
+        menu.keyWaiting = nullptr;
+        host->captureKey(false);
+    }
+}
+
+// The key, and a button to change it
+static void KeyControl(const Item& item, ImVec2 at, float width, float height)
+{
+    if (item.cfg == nullptr)
+        return;
+    bool waiting = menu.keyWaiting == item.id;
+    if (waiting)
+    {
+        const int key = host->capturedKey();
+        if (key != 0 && key != VK_LBUTTON && key != VK_RBUTTON && key != VK_MBUTTON)
         {
-            refused = "This PC can't run that one";
+            if (key != VK_ESCAPE)
+                SetNumber(item, key == VK_BACK ? (double) UnboundKey : (double) key);
+            StopWaitingForKey();
+            waiting = false;
+        }
+    }
+    const float button = std::max(u(70), Ui::Measure("Change", 18).x + u(24));
+    const float cap = std::min(u(300), width) - button - u(6);
+    auto draw = ImGui::GetWindowDrawList();
+    Ui::Box(draw, at, { cap, height }, 0, waiting ? C().flare : C().dim);
+    const auto name = waiting ? std::string("Press a key") : host->keyName((int) item.cfg->get());
+    Ui::TextCentred(draw, at, { at.x + cap, at.y + height }, waiting ? C().flare : C().bone, name.c_str(), 18,
+                    Weight::SemiBold);
+    ImGui::PushID(item.id);
+    if (Ui::Button("key", { at.x + cap + u(6), at.y }, { button, height }, waiting ? "Cancel" : "Change", 18))
+    {
+        StopWaitingForKey();
+        if (!waiting)
+        {
+            menu.keyWaiting = item.id;
+            host->captureKey(true);
         }
     }
     ImGui::PopID();
+}
 
-    ImGui::PushID("sharpness");
-    Words(host, "p-sharpness", "Sharpness", "0 is none", "", "");
-    float sharpness =
-        config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() * 100.0f : 0.0f;
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::SliderFloat("##sharpness", &sharpness, 0.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
+static void DrawMenuTab(Canvas& canvas)
+{
+    static const std::tuple<const char*, const char*, const char*> keys[] = {
+        { "10476", "Menu key", "Opens and closes this menu. Escape keeps it, Backspace unbinds" },
+        { "10477", "Frame rate display key", "Shows or hides it" },
+        { "10479", "Frame generation key", "Switches it on and off while you play" },
+    };
+    for (const auto& [id, name, under] : keys)
     {
-        config->OverrideSharpness = true;
-        config->Sharpness = std::round(sharpness) / 100.0f;
-        unsaved = true;
+        const auto at = Row_(canvas, { id, name, under }, u(42));
+        KeyControl(ById(id), at.at, at.width, u(42));
     }
-    ImGui::PopID();
 
-    ImGui::PushID("edges");
-    const float bias = config->MipmapBiasOverride.value_or(0.0f);
-    const int filter = config->AnisotropyOverride.value_or(0);
-    const bool calm =
-        std::abs(bias - 0.5f) < 0.001f && filter == 16 && config->MipmapBiasOverrideAll.value_or_default();
-    const bool plain = !config->MipmapBiasOverride.has_value() && !config->AnisotropyOverride.has_value();
-    Words(host, "p-edges", "Stairs and thin edges",
-          calm || plain ? "Calmer shimmers less, with slightly softer textures"
-                        : "Now something of your own, from OptiScaler's Textures page",
-          "Next start, or a new size", "");
-    if (const int edges = Segments("edges", { "The game's", "Calmer" }, plain ? 0 : calm ? 1 : -1); edges >= 0)
     {
-        host.setEdges(edges == 1);
-        unsaved = true;
+        auto config = Config::Instance();
+        const auto at = Row_(canvas, { "10518", "Size of this menu", "Automatic fits it to your screen" }, u(28));
+        float step = config->MenuScale.has_value()
+                         ? std::clamp(std::round(config->MenuScale.value() * 10.0f) - 4.0f, 1.0f, 16.0f)
+                         : 0.0f;
+        if (BarWithValue("ms", at.at, at.width, step, 0.0f, 16.0f, 1.0f, false, [](float v)
+                         { return v < 0.5f ? std::string("Automatic") : Number((v + 4.0f) * 10.0f, 1.0f) + "%"; }))
+        {
+            if (step < 0.5f)
+                config->MenuScale.reset();
+            else
+                config->MenuScale = (step + 4.0f) / 10.0f;
+            Changed();
+        }
     }
-    ImGui::PopID();
 
-    ImGui::PushID("frames");
-    Words(host, "p-frames", "Frame generation", "More on PvE, Frame generation", WhenText(When::Start),
-          FramesWhy(host).c_str());
-    FramesChoice(host);
-    ImGui::PopID();
-
-    if (const auto limit = FindRow("Features:UNLIMITED_FPS"))
-        DrawRow(*limit, host);
-
-    ImGui::PushID("fps");
-    Words(host, "p-fps", "Frame rate display", "", "", "");
-    static const FpsOverlay types[] = { FpsOverlay_JustFPS, FpsOverlay_Detailed, FpsOverlay_FullGraph };
-    int shown = config->ShowFps.value_or_default() ? -1 : 0;
-    for (int i = 0; i < 3 && shown < 0; i++)
-        shown = config->FpsOverlayType.value_or_default() == types[i] ? i + 1 : shown;
-    if (const int type = Segments("type", { "Off", "FPS", "Detailed", "Graphs" }, shown); type >= 0)
-    {
-        config->ShowFps = type > 0;
-        if (type > 0)
-            config->FpsOverlayType = types[type - 1];
-        unsaved = true;
-    }
-    ImGui::PopID();
-
-    ImGui::PushID("latency");
-    Words(host, "p-latency", "Low latency", "Less delay between your mouse and the screen", "", "");
-    if (ImGui::Button("Open its page", ImVec2(-FLT_MIN, 0.0f)))
-        OpenPage("latency");
-    ImGui::PopID();
-
-    ImGui::PushID("key");
-    Words(host, "p-key", "Menu key", "Opens and closes this menu", "", "");
-    if (ImGui::Button((host.menuKey + ", change it").c_str(), ImVec2(-FLT_MIN, 0.0f)))
-        OpenPage("menu");
-    ImGui::PopID();
-
-    ImGui::EndTable();
+    LookRow(canvas, "menulook", "The same as under Map and HUD");
+    Row_(canvas,
+         { "pad", "Gamepad",
+           "LB and RB change tabs, A picks, B goes back, Y finds a setting. Left and right change a value" },
+         u(42));
 }
 
 // CREDITS -----------------------------
-static void DrawCredits(const Host& host)
+static void DrawCredits(Canvas& canvas)
 {
-    CardTitle(host, "OptiScaler");
-    Dim("This menu is a changed version of OptiScaler, made for Marauders PvE. Changed from 2026-12-29 on. OptiScaler "
-        "does "
-        "the upscaling and frame generation; the Picture, PvE and Debug pages and this window's look were added.");
-    ImGui::Spacing();
-    Dim("OptiScaler is by cdozdil, FakeMichau and everyone who has worked on it: github.com/optiscaler/OptiScaler");
+    static const std::pair<const char*, const char*> parts[] = {
+        { "OptiScaler",
+          "This menu is a changed version of OptiScaler, made for Marauders PvE, changed from 2026-12-29 on. "
+          "OptiScaler does the upscaling and frame generation. The pages for the raid, crew, map and Debug, and this "
+          "look, were added.\nOptiScaler is by cdozdil, FakeMichau and everyone who has worked on it: "
+          "github.com/optiscaler/OptiScaler" },
+        { "Licence",
+          "Free software under the GNU General Public License, version 3. You may share and change it under its terms. "
+          "It comes with ABSOLUTELY NO WARRANTY, as far as the law allows. Source and full licence: "
+          "github.com/Zeroradiance/marauders-pve-settings" },
+        { "Thanks, from OptiScaler",
+          "PotatoOfDoom for CyberFSR2. Artur for DLSS Enabler and help with NVNGX. LukeFZ and Nukem for their mods and "
+          "knowledge. FakeMichau, QM and TheRazerMD for support and testing. Cryio, krispy, krisshietala, Lordubuntu, "
+          "scz and Veeqo for the compatibility matrix. The whole DLSS2FSR community." },
+        { "Parts by others",
+          "AMD FidelityFX SDK. Intel XeSS. Dear ImGui. FreeType, under the FreeType License. Microsoft Detours and the "
+          "DirectX Agility SDK. spdlog, simpleini, magic_enum, unordered_dense, nlohmann json, Vulkan headers, NVIDIA "
+          "NVAPI headers. The menu's font is Open Sans Condensed, under the SIL Open Font License. Their licences are "
+          "in the Licenses folder of each build." },
+    };
+    canvas.y += u(4);
+    const float full = canvas.w;
+    canvas.w = std::min(canvas.w, u(900));
+    for (const auto& [title, body] : parts)
+    {
+        canvas.y += u(14);
+        Paragraph(canvas, title, C().bone, 20, Weight::SemiBold);
+        Paragraph(canvas, body, C().dim, 18);
+    }
+    canvas.w = full;
+    canvas.y += u(14);
+    if (Ui::Button("wiki", { canvas.x, canvas.y }, { Ui::Measure("Open OptiScaler's wiki", 18).x + u(30), u(38) },
+                   "Open OptiScaler's wiki", 18))
+        host->wiki();
+    canvas.y += u(38);
+}
 
-    CardTitle(host, "Licence");
-    Dim("OptiScaler and this changed version are free software under the GNU General Public License, version 3. You "
-        "may "
-        "share and change them under its terms. They come with ABSOLUTELY NO WARRANTY, as far as the law allows.");
-    ImGui::Spacing();
-    Dim("Source code and the full licence text: github.com/Zeroradiance/marauders-pve-settings (file LICENSE), or "
-        "www.gnu.org/licenses/gpl-3.0.html");
+// ADVANCED ITEMS -----------------------------
+// Buttons that have something behind them
+static bool ButtonBuilt(const Item& item)
+{
+    static const char* ids[] = { "4496",    "4507",         "4518",    "4667",     "8247",    "8357",
+                                 "8428",    "8671",         "7705",    "resetall", "ai-Easy", "ai-Normal",
+                                 "ai-Hard", "ai-Very Hard", "f9-dump", "f9-again" };
+    for (const auto id : ids)
+        if (strcmp(item.id, id) == 0)
+            return true;
+    return false;
+}
 
-    CardTitle(host, "Thanks, from OptiScaler");
-    Dim("PotatoOfDoom for CyberFSR2. Artur for DLSS Enabler and help with NVNGX. LukeFZ and Nukem for their mods and "
-        "knowledge. FakeMichau, QM and TheRazerMD for support and testing. Cryio, krispy, krisshietala, Lordubuntu, "
-        "scz "
-        "and Veeqo for the compatibility matrix. The whole DLSS2FSR community.");
+static void ResetCard(const char* page, const char* title)
+{
+    for (const auto& entry : kPages)
+    {
+        if (strcmp(entry.id, page) != 0)
+            continue;
+        for (int c = 0; c < entry.count; c++)
+        {
+            if (strcmp(entry.cards[c].title, title) != 0)
+                continue;
+            for (int i = 0; i < entry.cards[c].count; i++)
+                ResetItem(entry.cards[c].items[i]);
+        }
+    }
+}
 
-    CardTitle(host, "Parts by others");
-    Dim("AMD FidelityFX SDK. Intel XeSS. Dear ImGui. FreeType, under the FreeType License. Microsoft Detours and the "
-        "DirectX Agility SDK. spdlog, simpleini, magic_enum, unordered_dense, nlohmann json, Vulkan headers. NVIDIA "
-        "NVAPI "
-        "headers. Their licences are in the source and in the Licenses folder of each build.");
+static void Press(const Item& item)
+{
+    auto config = Config::Instance();
+    const std::string id = item.id;
+    auto fsr = [&](float velocity, float reactive, float shading, float add, float disocclusion)
+    {
+        config->FsrVelocity = velocity;
+        config->FsrReactiveScale = reactive;
+        config->FsrShadingScale = shading;
+        config->FsrAccAddPerFrame = add;
+        config->FsrMinDisOccAcc = disocclusion;
+        Changed();
+    };
+    if (id == "4496")
+        fsr(0.5f, 0.333f, 0.5f, 0.333f, 0.0f);
+    else if (id == "4507")
+        fsr(1.0f, 0.666f, 1.0f, 0.166f, 0.0f);
+    else if (id == "4518")
+        fsr(1.0f, 1.0f, 1.0f, 0.333f, -0.333f);
+    else if (id == "4667" || id == "8671")
+        host->reinit();
+    else if (id == "8247")
+        ResetCard("sharp", "Neural (BaBa)");
+    else if (id == "8357")
+        ResetCard("sharp", "OptiSharpen");
+    else if (id == "8428")
+        ResetCard("sharp", "Depth Aware");
+    else if (id == "7705")
+    {
+        config->FsrVerticalFov.reset();
+        config->FsrHorizontalFov.reset();
+        config->FsrCameraNear.reset();
+        config->FsrCameraFar.reset();
+        Changed();
+    }
+    else if (id == "resetall")
+        store.ResetAll();
+    else if (id.starts_with("ai-"))
+    {
+        for (const auto& difficulty : kDifficulties)
+            if (id.substr(3) == difficulty.name)
+                store.ApplyDifficulty(difficulty);
+    }
+    else if (id == "f9-dump" && item.row != nullptr)
+        store.Touch(item.row->key);
+    else if (id == "f9-again" && item.row != nullptr)
+        store.Remove(item.row->key);
+}
+
+// ImGui's own list, text box and colour, in the menu's font
+struct Framed
+{
+    Framed(float height = 32.0f, float padX = 8.0f)
+    {
+        ImGui::PushFont(Ui::Font(Weight::Regular), Ui::FontPx(18));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                            ImVec2(u(padX), std::max(1.0f, std::floor((u(height) - ImGui::GetFontSize()) * 0.5f))));
+    }
+    ~Framed()
+    {
+        ImGui::PopStyleVar();
+        ImGui::PopFont();
+    }
+};
+
+static void Combo(const Item& item, ImVec2 at, float width, bool dis)
+{
+    std::string held;
+    auto parts = Parts(item.options, held);
+    // AMD's versions are whatever its files offer
+    if (strcmp(item.id, "4272") == 0 && host->ffxVersions != nullptr)
+    {
+        parts.clear();
+        for (const auto& version : *host->ffxVersions)
+            parts.push_back(version.c_str());
+    }
+    const int chosen = Choice(item);
+    Framed framed;
+    ImGui::SetCursorScreenPos(at);
+    ImGui::SetNextItemWidth(width);
+    ImGui::BeginDisabled(dis);
+    if (ImGui::BeginCombo("##o", chosen >= 0 && chosen < (int) parts.size() ? parts[chosen] : ""))
+    {
+        for (int i = 0; i < (int) parts.size(); i++)
+        {
+            ImGui::PushID(i);
+            if (ImGui::Selectable(parts[i], i == chosen) && i != chosen)
+                SetChoice(item, i);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused())
+        menu.help = &item;
+    ImGui::EndDisabled();
+}
+
+static void Colour(const Item& item, ImVec2 at, bool dis)
+{
+    const auto value = item.cfg->get();
+    const unsigned rgb = std::isnan(value) ? 0 : (unsigned) value;
+    float colour[3] = { ((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f };
+    Framed framed;
+    ImGui::SetCursorScreenPos(at);
+    ImGui::BeginDisabled(dis);
+    if (ImGui::ColorEdit3("##c", colour, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel))
+    {
+        unsigned out = 0;
+        for (const float part : colour)
+            out = (out << 8) | (unsigned) std::lround(std::clamp(part, 0.0f, 1.0f) * 255.0f);
+        item.cfg->set(out);
+        Changed();
+    }
+    ImGui::EndDisabled();
+}
+
+// A bar with two handles
+static void RangeControl(const Item& item, ImVec2 at, float width, bool dis)
+{
+    const bool dragged = menu.dragged == item.id;
+    float low = dragged ? menu.dragLow : store.Number(*item.row);
+    float high = dragged ? menu.dragHigh : store.Number(*item.row2);
+    bool letGo = false;
+    const float bar = width - u(98) - u(8);
+    const bool moving =
+        Ui::RangeBar(item.id, at, { bar, u(28) }, low, high, item.least, item.most, item.step, dis, letGo);
+    if (moving)
+    {
+        menu.dragged = item.id;
+        menu.dragLow = low;
+        menu.dragHigh = high;
+    }
+    // The unit once is enough
+    auto first = Words(item, low);
+    for (const char* unit : { " m", " s", "%", "x" })
+    {
+        if (first.ends_with(unit))
+        {
+            first.resize(first.size() - strlen(unit));
+            break;
+        }
+    }
+    const auto text = first + " to " + Words(item, high);
+    Ui::TextRight(ImGui::GetWindowDrawList(), { at.x + bar, at.y }, { at.x + width, at.y + u(28) },
+                  dis ? C().off : C().bone, text.c_str(), 16);
+    if (letGo || (dragged && !moving))
+    {
+        store.SetNumber(*item.row, low);
+        store.SetNumber(*item.row2, high);
+        menu.dragged.clear();
+    }
+}
+
+// One control of an Advanced page, at x, y with width w. Returns its height; draws nothing with dry set.
+static float ItemCell(const Item& item, float x, float y, float w, bool cardDead, const char* cardTag, bool dry)
+{
+    auto draw = ImGui::GetWindowDrawList();
+    const Why why = WhyOf(item.cond);
+    bool dead = why.dead;
+    const char* note = !cardDead ? why.text() : nullptr;
+    bool warn = true;
+    if (const char* met = Meeting(item, dead))
+        note = met;
+    if (strcmp(item.id, "smoothing") == 0)
+    {
+        dead = true;
+        note = "Set it in the launcher";
+        warn = false;
+    }
+    else if (!Built(item) && item.type != 'p' && item.type != 'f' && item.type != 'b')
+    {
+        dead = true;
+        if (!cardDead)
+            note = "Not built yet";
+    }
+    if (item.row != nullptr && !store.Found())
+        dead = true;
+    dead |= cardDead;
+
+    const bool check = item.type == 'c' || item.type == 'r' || item.type == 'R';
+    // Debug's buttons sit where the other controls do
+    const float controlWidth = check ? 0.0f : u(226);
+    const float lead = check ? u(32) : 0.0f;
+    const float tail = item.type == 'R' ? u(40) : 0.0f;
+    const float labelWidth = std::max(u(60), w - lead - tail - controlWidth - (check ? 0.0f : u(12)));
+
+    const char* tag = item.when == 'r' ? "Next raid" : item.when == 's' ? "Next start" : nullptr;
+    if (tag != nullptr && cardTag != nullptr && strcmp(tag, cardTag) == 0)
+        tag = nullptr;
+
+    const float labelHeight = Ui::Measure(item.label, 18, Weight::Regular, labelWidth).y;
+    const bool tagBelow = tag != nullptr && Ui::Measure(item.label, 18).x + u(8) + Ui::TagWidth(tag) > labelWidth;
+    float text = labelHeight;
+    if (note != nullptr)
+        text += Ui::Measure(note, 14, Weight::Regular, labelWidth).y;
+    if (tagBelow)
+        text += u(22);
+    const float height = std::max(item.type == 'I' ? u(62) : u(36), text + u(4));
+    if (dry)
+        return height;
+
+    ImGui::PushID(item.id);
+    const float middle = y + std::floor(height * 0.5f);
+    const ImU32 ink = dead ? C().off : C().bone;
+    if (ImGui::IsMouseHoveringRect({ x, y }, { x + w, y + height }) && ImGui::IsWindowHovered())
+        menu.help = &item;
+
+    float ty = y + std::floor((height - text) * 0.5f);
+    const float tx = x + lead;
+    Ui::Text(draw, { tx, ty }, ink, item.label, 18, Weight::Regular, labelWidth);
+    float after = tx + std::min(Ui::Measure(item.label, 18).x, labelWidth) + u(8);
+    float line = ty + std::floor((labelHeight - u(20)) * 0.5f);
+    ty += labelHeight;
+    if (tagBelow)
+    {
+        after = tx;
+        line = ty;
+        ty += u(22);
+    }
+    if (tag != nullptr)
+        after += Ui::Tag(draw, { after, line }, tag) + u(8);
+    if (OwnChange(item) && BackButton(item.id, after, line))
+        ResetItem(item);
+    if (note != nullptr)
+        Ui::Text(draw, { tx, ty }, warn ? C().flare : C().dim, note, 14, Weight::Regular, labelWidth);
+
+    const float cx = x + w - controlWidth;
+    bool hovered = false;
+    switch (item.type)
+    {
+    case 'c':
+    case 'r':
+    case 'R':
+    {
+        const std::string id = item.id;
+        auto config = Config::Instance();
+        bool on = On(item);
+        if (id == "7658")
+            on = config->FsrVerticalFov.has_value();
+        else if (id == "7667")
+            on = config->FsrHorizontalFov.has_value();
+        if (Ui::CheckBox("b", { x, middle - u(10) }, on, dead, item.type == 'r', &hovered))
+        {
+            if (id == "7658")
+            {
+                config->FsrHorizontalFov.reset();
+                config->FsrVerticalFov = config->FsrVerticalFov.value_or(60.0f);
+                Changed();
+            }
+            else if (id == "7667")
+            {
+                config->FsrVerticalFov.reset();
+                config->FsrHorizontalFov = config->FsrHorizontalFov.value_or(90.0f);
+                Changed();
+            }
+            else
+                SetNumber(item, on ? 0.0 : 1.0);
+        }
+        if (item.type == 'R' && Ui::Button("reset", { x + w - u(30), middle - u(16) }, { u(30), u(32) }, "R", 16,
+                                           dead || item.cfg == nullptr || !item.cfg->has(), &hovered))
+            ResetItem(item);
+        break;
+    }
+    case 'o':
+        if (Built(item) && !dead)
+            Combo(item, { cx, middle - u(16) }, controlWidth, false);
+        else
+        {
+            std::string held;
+            const auto parts = Parts(item.options, held);
+            const int chosen = Built(item) ? Choice(item) : (int) item.usual;
+            Ui::Box(draw, { cx, middle - u(16) }, { controlWidth, u(32) }, C().back, C().line);
+            if (chosen >= 0 && chosen < (int) parts.size())
+                Ui::TextCut(draw, { cx + u(8), middle - u(12) }, controlWidth - u(16), C().off, parts[chosen], 18);
+        }
+        break;
+    case 'm':
+    {
+        std::string held;
+        const auto parts = Parts(item.options, held);
+        const int pressed =
+            Ui::Segments("m", { cx, middle - u(16) }, controlWidth, u(32), parts.data(), (int) parts.size(),
+                         Built(item) ? Choice(item) : (int) item.usual, 0, 16, dead, 0.0f, &hovered);
+        if (pressed >= 0)
+            SetChoice(item, pressed);
+        break;
+    }
+    case 's':
+    {
+        float value = (float) (Built(item) ? Raw(item) : item.usual);
+        if (std::isnan(value))
+            value = item.usual;
+        if (BarWithValue(
+                item.id, { cx, middle - u(14) }, controlWidth, value, item.least, item.most, item.step, dead,
+                [&item](float v) { return Words(item, v); }, 84, 16))
+            SetNumber(item, value);
+        break;
+    }
+    case 'g':
+        if (item.row != nullptr && item.row2 != nullptr)
+            RangeControl(item, { cx, middle - u(14) }, controlWidth, dead);
+        break;
+    case 'k':
+        KeyControl(item, { cx, middle - u(16) }, controlWidth, u(32));
+        break;
+    case 'C':
+        if (item.cfg != nullptr)
+            Colour(item, { cx + controlWidth - u(52), middle - u(16) }, dead);
+        break;
+    case 'I':
+        if (item.cfg != nullptr)
+        {
+            static const char* names[] = { "Enable", "Use", "Pattern" };
+            float bx = cx - u(30);
+            for (int i = 0; i < 3 && item.cfg[i].get != nullptr; i++)
+            {
+                ImGui::PushID(i);
+                const bool on = item.cfg[i].get() >= 0.5;
+                if (Ui::CheckBox("n", { bx, middle - u(10) }, on, dead, false, &hovered))
+                {
+                    item.cfg[i].set(on ? 0.0 : 1.0);
+                    Changed();
+                }
+                Ui::Text(draw, { bx + u(26), middle - u(11) }, ink, names[i], 16);
+                bx += u(26) + Ui::Measure(names[i], 16).x + u(14);
+                ImGui::PopID();
+            }
+        }
+        break;
+    case 'b':
+        break; // Drawn by the box
+    case 'p':
+    {
+        const std::string id = item.id;
+        std::string shown = "Not built yet";
+        bool built = true;
+        if (id == "modenow")
+            shown = host->drawing ? host->upscalerName : "The game's own";
+        else if (id == "4096")
+            shown = host->drawing ? host->shownAt : "Nothing is being enlarged";
+        else if (id == "f9-rate" && item.row != nullptr)
+            shown = store.LastLine(item.row->key);
+        else
+            built = false;
+        Ui::TextCut(draw, { cx, middle - u(11) }, controlWidth, built ? C().bone : C().off, shown.c_str(), 16);
+        break;
+    }
+    case 'f':
+        draw->AddCircle({ cx + controlWidth - u(8), middle }, u(5), C().off);
+        break;
+    case 't':
+    case 'i':
+    case 'w':
+    case 'W':
+        Ui::Box(draw, { cx, middle - u(16) }, { controlWidth, u(32) }, C().back, C().line);
+        break;
+    default:
+        break;
+    }
+    if (hovered)
+        menu.help = &item;
+    ImGui::PopID();
+    return height;
+}
+
+// One cell of a table: a number to pull, with a line at its foot
+static void Cell(const Item* item, const Row* row, float x, float y, float w, bool dis)
+{
+    if (item == nullptr || row == nullptr)
+        return;
+    auto draw = ImGui::GetWindowDrawList();
+    const std::string id = row->id;
+    float value = menu.dragged == id ? menu.dragLow : store.Number(*row);
+    dis |= !store.Found();
+
+    ImGui::PushID(row->id);
+    Ui::Box(draw, { x, y }, { w, u(30) }, C().back, C().line);
+    const float part = std::clamp((value - item->least) / std::max(item->most - item->least, 0.0001f), 0.0f, 1.0f);
+    draw->AddRectFilled({ x, y + u(26) }, { x + w * part, y + u(30) }, dis ? C().offMain : C().flare);
+
+    std::string safe; // ImGui reads it as a format
+    for (const char letter : Words(*item, value))
+    {
+        safe += letter;
+        if (letter == '%')
+            safe += '%';
+    }
+
+    ImGui::PushFont(Ui::Font(Weight::Regular), Ui::FontPx(16));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(0.0f, std::max(0.0f, std::floor((u(28) - ImGui::GetFontSize()) * 0.5f))));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, 0);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, Ui::Fade(C().flare, 0.12f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, Ui::Fade(C().flare, 0.2f));
+    ImGui::SetCursorScreenPos({ x, y });
+    ImGui::SetNextItemWidth(w);
+    ImGui::BeginDisabled(dis);
+    const float speed = std::max(item->step * 0.25f, (item->most - item->least) / 300.0f);
+    if (ImGui::DragFloat("##v", &value, speed, item->least, item->most, safe.c_str(),
+                         ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoRoundToFormat | ImGuiSliderFlags_NoInput))
+    {
+        menu.dragged = id;
+        menu.dragLow = value;
+    }
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused())
+        menu.help = item;
+    if (ImGui::IsItemDeactivatedAfterEdit() && menu.dragged == id)
+    {
+        store.SetNumber(*row, item->least + std::round((menu.dragLow - item->least) / item->step) * item->step);
+        menu.dragged.clear();
+    }
+    ImGui::EndDisabled();
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar(2);
+    ImGui::PopFont();
+    ImGui::PopID();
+}
+
+static const Item* ItemOf(const Card& card, const std::string& id)
+{
+    for (int i = 0; i < card.count; i++)
+        if (id == card.items[i].id)
+            return &card.items[i];
+    return nullptr;
+}
+
+// Soldiers, elite guards, bosses and rivals side by side; the personalities; crew at level 1 and 5
+static void DrawTable(Canvas& canvas, const Card& card, bool dead)
+{
+    const std::string kind = card.kind;
+    std::vector<const char*> heads;
+    if (kind == "kinds")
+        heads = { "Soldiers", "Elite guards", "Bosses", "Rival crews" };
+    else if (kind == "people")
+        heads = { "Boldness", "Stays in the open", "Runs to check noises" };
+    else
+        heads = { "Crew level 1", "Crew level 5" };
+
+    const float first = std::floor(canvas.w * 0.34f);
+    const float column = std::floor((canvas.w - first) / (float) heads.size());
+    const float wide = column - u(12);
+    canvas.y += u(6);
+    for (int i = 0; i < (int) heads.size(); i++)
+        Ui::Text(canvas.draw, { canvas.x + first + column * i + u(6), canvas.y }, C().bone, heads[i], 17,
+                 Weight::SemiBold);
+    canvas.y += Ui::Measure("A", 17).y + u(4);
+
+    auto lineOf = [&](const char* name, const char* under, const std::string& id)
+    {
+        const float height = *under != 0 ? u(44) : u(36);
+        Line(canvas.draw, canvas.x, canvas.y, canvas.w, Ui::Fade(C().line, 0.55f));
+        Hot(canvas, id.c_str(), canvas.y, height);
+        Ui::Text(canvas.draw, { canvas.x + u(6), canvas.y + (*under != 0 ? u(2) : u(6)) }, dead ? C().off : C().bone,
+                 name, 17);
+        Ui::Text(canvas.draw, { canvas.x + u(6), canvas.y + u(23) }, C().dim, under, 14);
+        return height;
+    };
+    auto place = [&](int i) { return canvas.x + first + column * (float) i + u(6); };
+
+    if (kind == "kinds")
+    {
+        static const char* kinds[] = { "Soldiers", "Guards", "Bosses", "Rivals" };
+        static const std::tuple<const char*, const char*, const char*> lines[] = {
+            { "miss", "How often they miss", "Lower = better shots" },
+            { "reaction", "Time to shoot after spotting you", "Fastest and slowest" },
+            { "spotTime", "Time to spot you", "1 = normal, higher = slower" },
+            { "sight", "How far they see", "" },
+            { "halfAngle", "How wide they see", "To each side" },
+            { "hearing", "How well they hear", "1 = normal" },
+            { "dispersion", "How badly they place a sound", "0 = they know exactly where you are" },
+            { "strafe", "Speed sideways and backwards", "1 = as fast as forwards" },
+        };
+        for (const auto& [key, name, under] : lines)
+        {
+            const float height = lineOf(name, under, std::string("Soldiers:") + key);
+            for (int i = 0; i < 4; i++)
+            {
+                const Item* item = ItemOf(card, std::string(kinds[i]) + ":" + key);
+                if (item == nullptr)
+                    continue;
+                const float y = canvas.y + std::floor((height - u(30)) * 0.5f);
+                if (item->type == 'g')
+                {
+                    const float half = std::floor((wide - u(4)) * 0.5f);
+                    Cell(item, item->row, place(i), y, half, dead);
+                    Cell(item, item->row2, place(i) + half + u(4), y, half, dead);
+                }
+                else
+                    Cell(item, item->row, place(i), y, wide, dead);
+            }
+            canvas.y += height;
+        }
+    }
+    else if (kind == "people")
+    {
+        static const std::pair<const char*, const char*> people[] = {
+            { "Timmy", "Timid" },       { "Coward", "Cowardly" },          { "Rat", "Sneaky" },
+            { "Normal", "Steady" },     { "SnappingTurtle", "Defensive" }, { "Chad", "Aggressive" },
+            { "GigaChad", "Fearless" }, { "Wreckless", "Reckless" },
+        };
+        static const char* keys[] = { "aggression", "holdGround", "sprintSearch" };
+        Paragraph(canvas,
+                  "Boldness: less cover, more pushing. Stays in the open: fights longer without cover. Runs to check "
+                  "noises: the chance, else they walk",
+                  C().dim, 14);
+        for (const auto& [key, name] : people)
+        {
+            const std::string any = std::string("Personalities:") + key + ":";
+            const float height = lineOf(name, "", any + keys[0]);
+            for (int i = 0; i < 3; i++)
+            {
+                const Item* item = ItemOf(card, any + keys[i]);
+                if (item != nullptr)
+                    Cell(item, item->row, place(i), canvas.y + u(3), wide, dead);
+            }
+            canvas.y += height;
+        }
+    }
+    else
+    {
+        for (int i = 0; i + 1 < card.count; i += 2)
+        {
+            std::string name = card.items[i].label;
+            for (const char* cut : { ", crew level 1", " at crew level 1", " compared to rivals" })
+            {
+                if (const auto at = name.find(cut); at != std::string::npos)
+                    name.erase(at, strlen(cut));
+            }
+            const bool skill = std::string(card.items[i].label).find("skill") != std::string::npos;
+            const float height =
+                lineOf(name.c_str(), skill ? "0% = beginner, 100% = expert" : "1 = the same as a rival, lower = better",
+                       card.items[i].id);
+            for (int c = 0; c < 2; c++)
+                Cell(&card.items[i + c], card.items[i + c].row, place(c), canvas.y + u(7), wide, dead);
+            canvas.y += height;
+        }
+    }
+}
+
+// A box of a page: a line, its title, its settings in two columns, its buttons at the foot
+static void DrawCard(Canvas& canvas, const Card& card, bool debug)
+{
+    auto draw = canvas.draw;
+    Line(draw, canvas.x, canvas.y, canvas.w, C().line);
+    canvas.y += u(11);
+
+    const Why why = WhyOf(card.cond);
+    const bool dead = why.dead;
+
+    // A tag all of them share stands at the box's title
+    const char* cardTag = nullptr;
+    if (card.count > 0 && card.items[0].when != 0)
+    {
+        cardTag = card.items[0].when == 'r' ? "Next raid" : "Next start";
+        for (int i = 1; i < card.count; i++)
+            if (card.items[i].when != card.items[0].when)
+                cardTag = nullptr;
+    }
+
+    if (*card.title != 0)
+    {
+        const auto taken =
+            Ui::Text(draw, { canvas.x, canvas.y }, dead ? C().off : C().bone, card.title, 18, Weight::SemiBold);
+        if (cardTag != nullptr)
+            Ui::Tag(draw, { canvas.x + taken.x + u(8), canvas.y + std::floor((taken.y - u(20)) * 0.5f) }, cardTag);
+        canvas.y += taken.y;
+    }
+    if (why.text() != nullptr)
+        Paragraph(canvas, why.text(), C().flare, 15);
+    canvas.y += u(7);
+
+    if (*card.kind != 0)
+    {
+        DrawTable(canvas, card, dead);
+        canvas.y += u(14);
+        return;
+    }
+
+    const float gap = u(34);
+    const float width = std::floor((canvas.w - gap) / 2.0f);
+    int column = 0;
+    float tallest = 0.0f;
+    bool buttons = false;
+    for (int i = 0; i < card.count; i++)
+    {
+        const Item& item = card.items[i];
+        if (item.type == 'b' && !debug)
+        {
+            buttons = true;
+            continue;
+        }
+        const float x = canvas.x + (width + gap) * (float) column;
+        const float height = ItemCell(item, x, canvas.y, width, dead, cardTag, true);
+        if (menu.hot == item.id && host->nowMs < menu.hotUntil)
+        {
+            const Canvas one { draw, x, canvas.y, width };
+            Hot(one, item.id, canvas.y, height);
+        }
+        ItemCell(item, x, canvas.y, width, dead, cardTag, false);
+        if (item.type == 'b')
+        {
+            // Debug's tools have their words on the left and the button on the right
+            const bool built = ButtonBuilt(item);
+            const float bw = u(120);
+            ImGui::PushID(item.id);
+            if (Ui::Button("do", { x + width - bw, canvas.y + u(2) }, { bw, u(32) }, built ? "Go" : "Not built yet", 16,
+                           !built || !store.Found()))
+                Press(item);
+            ImGui::PopID();
+        }
+        tallest = std::max(tallest, height);
+        if (++column >= 2)
+        {
+            column = 0;
+            canvas.y += tallest + u(5);
+            tallest = 0.0f;
+        }
+    }
+    if (column != 0)
+        canvas.y += tallest + u(5);
+
+    if (buttons)
+    {
+        canvas.y += u(4);
+        float x = canvas.x;
+        bool unbuilt = false;
+        for (int i = 0; i < card.count; i++)
+        {
+            const Item& item = card.items[i];
+            if (item.type != 'b')
+                continue;
+            const float bw = Ui::Measure(item.label, 18).x + u(24);
+            if (x + bw > canvas.x + canvas.w)
+            {
+                x = canvas.x;
+                canvas.y += u(38);
+            }
+            const bool built = ButtonBuilt(item);
+            unbuilt |= !built;
+            bool hovered = false;
+            const bool off = !built || dead || (item.row != nullptr && !store.Found());
+            ImGui::PushID(item.id);
+            if (Ui::Button("b", { x, canvas.y }, { bw, u(32) }, item.label, 18, off, &hovered))
+                Press(item);
+            ImGui::PopID();
+            if (hovered)
+                menu.help = &item;
+            x += bw + u(6);
+        }
+        canvas.y += u(32);
+        if (unbuilt)
+            Paragraph(canvas, "The dimmed buttons are not built yet", C().dim, 14);
+    }
+    canvas.y += u(14);
+}
+
+// DEBUG -----------------------------
+static void DrawDebug(Canvas& canvas, bool faults)
+{
+    canvas.y += u(4);
+    if (!faults)
+    {
+        Paragraph(canvas, "Not built yet: these still have to be moved over. Until then the F9 key opens them.",
+                  C().flare, 17);
+        canvas.y += u(8);
+    }
+    for (const auto& card : kDebugCards)
+    {
+        if ((strncmp(card.title, "Finding", 7) == 0) != faults)
+            continue;
+        ImGui::PushID(card.title);
+        DrawCard(canvas, card, true);
+        ImGui::PopID();
+    }
+    if (faults)
+    {
+        static Item items[4];
+        static bool made = false;
+        if (!made)
+        {
+            made = true;
+            static const std::pair<const char*, const char*> views[] = { { "4445", "The upscaler's" },
+                                                                         { "5522", "What it takes for the HUD" },
+                                                                         { "5957", "FSR frame generation" },
+                                                                         { "6285", "XeFG" } };
+            for (int i = 0; i < 4; i++)
+            {
+                items[i] = ById(views[i].first);
+                items[i].label = views[i].second;
+            }
+        }
+        static const Card card { "Working views, drawn over the game", "", "", items, 4 };
+        ImGui::PushID("views");
+        DrawCard(canvas, card, false);
+        ImGui::PopID();
+    }
 }
 
 // FINDING A SETTING -----------------------------
-struct Entry
-{
-    std::string label;
-    std::string where;
-    std::string words; // Small letters
-    int tab;
-    std::string page;
-    std::string row;
-};
-
 static std::string Small(std::string text)
 {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return (char) std::tolower(c); });
     return text;
 }
 
-static const std::vector<Entry>& Index(const Host& host)
+static const std::vector<Entry>& Index()
 {
     static std::vector<Entry> all;
     if (!all.empty())
         return all;
 
-    auto add =
-        [&](const char* label, std::string where, const std::string& more, int to, const char* page, const char* row)
-    { all.push_back({ label, where, Small(std::string(label) + " " + where + " " + more), to, page, row }); };
-
-    add("Quality", "Picture", "preset size native performance balanced dlaa custom", TabPicture, "", "");
-    add("Upscaler", "Picture", "fsr xess dlss", TabPicture, "", "p-upscaler");
-    add("Sharpness", "Picture", "", TabPicture, "", "p-sharpness");
-    add("Stairs and thin edges", "Picture", "calmer shimmer textures mipmap", TabPicture, "", "p-edges");
-    add("Frame rate display", "Picture", "fps counter overlay", TabPicture, "", "p-fps");
-    add("Low latency", "Picture", "reflex lag anti-lag", TabPicture, "", "p-latency");
-    add("Menu key", "Picture", "home insert", TabPicture, "", "p-key");
-    add("Frame generation", "PvE, Frame generation", "fsr-fg xefg dlssg optifg made by", TabPve, FramesPage,
-        "frames-by");
-    add("Keep the HUD steady", "PvE, Frame generation", "hudfix ghosting", TabPve, FramesPage, "frames-hud");
-    add("FSR frame generation input", "PvE, Frame generation", "", TabPve, FramesPage, "in-fsrfg");
-    add("DLSSG input", "PvE, Frame generation", "streamline", TabPve, FramesPage, "in-dlssg");
-    add("Difficulty presets", "PvE, Presets", "easy normal hard reset", TabPve, PresetsPage, "");
-    add("Credits and licence", "Credits", "gpl optiscaler source thanks", TabCredits, "", "");
-
-    for (const auto& page : kPages)
+    auto add = [&](std::string label, std::string where, std::string help, const std::string& more, int tab, int mode,
+                   const char* page, const char* row)
     {
-        const bool debug = strcmp(page.id, DebugPage) == 0;
-        for (int c = 0; c < page.count; c++)
+        auto words = Small(label + " " + where + " " + help + " " + more);
+        all.push_back({ std::move(label), std::move(where), std::move(help), std::move(words), tab, mode, page, row });
+    };
+
+    struct Everyday
+    {
+        int tab;
+        const char* row;
+        const char* label;
+        const char* help;
+        const char* more;
+    };
+    static const Everyday everyday[] = {
+        { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
+        { TabPicture, "up", "Upscaler", "What does the enlarging", "fsr dlss xess" },
+        { TabPicture, "sharp", "Sharpness", "0 is none", "sharpen blurry" },
+        { TabPicture, "edges", "Stairs and thin edges", "Calmer shimmers less", "shimmer flicker mipmap" },
+        { TabPicture, "Features:FOV", "Field of view", "How wide you see", "fov" },
+        { TabPicture, "Features:MOTION_BLUR", "Motion blur", "Smears the picture as you turn", "" },
+        { TabPicture, "Features:FP_MASK", "Mask in front of your eyes", "The mask and goggles", "vr" },
+        { TabRate, "lim", "Frame limit", "", "fps cap unlimited smoothing 120" },
+        { TabRate, "vs", "V-Sync", "", "vsync tearing" },
+        { TabRate, "lat", "Low latency", "Less delay between your mouse and the screen", "reflex delay lag" },
+        { TabRate, "fg", "Frame generation", "A made frame after each drawn one", "fsr xefg dlssg optifg" },
+        { TabRate, "hud", "Keep the HUD steady", "Without it the HUD ghosts as you turn", "hudfix ghost" },
+        { TabRate, "dx", "DirectX", "", "11 12" },
+        { TabRate, "fps", "Frame rate display", "", "fps counter overlay" },
+        { TabRaid, "dif", "Difficulty", "", "easy normal hard" },
+        { TabRaid, "length", "Raid length", "", "time" },
+        { TabRaid, "gate", "Way out opens", "", "space gate" },
+        { TabRaid, "condition", "Special raid", "", "conditions event" },
+        { TabRaid, "Spawns:CREWS", "Rival crews", "", "enemies" },
+        { TabRaid, "Crews:BARON", "The Red Baron flies", "", "" },
+        { TabRaid, "Loot:FLOOR_LOOT", "Loot lying around", "", "floor" },
+        { TabRaid, "Loot:BODY_LOOT", "Loot on bodies", "", "" },
+        { TabRaid, "Features:KEEP_PROGRESS_ON_DEATH", "Keep contract progress when you die", "", "" },
+        { TabCrew, "crew-hold", "Hold, or follow you", "", "order" },
+        { TabCrew, "crew-goto", "Go where I aim", "", "order" },
+        { TabMap, "Features:MINIMAP", "Minimap and full map", "", "" },
+        { TabMap, "maplook", "Look", "", "theme hull chart scope" },
+        { TabMap, "mapsize", "Small map size", "", "" },
+        { TabMap, "Features:CREW_HUD", "Crew monitors", "", "health" },
+        { TabMap, "Features:HINTS", "First-time hints", "", "" },
+        { TabMap, "Features:DEATH_SCREEN", "Who killed you", "", "" },
+        { TabMenu, "10476", "Menu key", "Opens and closes this menu", "home insert" },
+        { TabMenu, "10518", "Size of this menu", "", "scale" },
+    };
+    for (const auto& entry : everyday)
+        add(entry.label, kTabNames[entry.tab], entry.help, entry.more, entry.tab, 0, "", entry.row);
+    add("Credits and licence", "Menu, Credits", "", "gpl optiscaler source thanks", TabMenu, 2, "", "");
+
+    // Read-outs last
+    for (int readOuts = 0; readOuts < 2; readOuts++)
+    {
+        for (const auto& page : kPages)
         {
-            for (int r = 0; r < page.cards[c].count; r++)
+            int tab = 0;
+            while (tab < TabCount - 1 && strcmp(kTabIds[tab], page.tab) != 0)
+                tab++;
+            for (int c = 0; c < page.count; c++)
             {
-                const auto& row = page.cards[c].rows[r];
-                std::string where = debug ? "Debug" : std::string("PvE, ") + page.name;
-                if (*page.cards[c].title != 0)
-                    where += std::string(", ") + page.cards[c].title;
-                add(row.label, where, std::string(row.help) + " " + row.key + " " + row.options,
-                    debug ? TabDebug : TabPve, page.id, row.id);
+                for (int i = 0; i < page.cards[c].count; i++)
+                {
+                    const Item& item = page.cards[c].items[i];
+                    if ((item.type == 'f' || item.type == 'p') != (readOuts == 1) || item.id[0] == 'x')
+                        continue;
+                    add(item.label, std::string(kTabNames[tab]) + ", Advanced, " + page.name, item.help,
+                        std::string(page.cards[c].title) + " " + (item.row != nullptr ? item.row->key : "") + " " +
+                            item.options,
+                        tab, 1, page.id, item.id);
+                }
             }
         }
     }
-
-    for (const auto& found : kOptiScaler)
+    for (const auto& card : kDebugCards)
     {
-        std::string name = found.page;
-        for (const auto& page : host.pages)
-            name = page.id == found.page ? page.name : name;
-        add(found.label, "OptiScaler, " + name + ", " + found.card, found.more, TabOptiScaler, found.page, "");
+        const bool faults = strncmp(card.title, "Finding", 7) == 0;
+        for (int i = 0; i < card.count; i++)
+            add(card.items[i].label, faults ? "Debug, Fault finding" : "Debug, Test tools", card.items[i].help,
+                std::string(card.title) + " f9", TabDebug, faults ? 1 : 0, "", card.items[i].id);
     }
     return all;
 }
 
-static void Go(const Entry& entry, const Host& host)
+static void Go(const Entry& entry)
 {
-    tab = entry.tab;
-    if (entry.tab == TabPve)
-        pvePage = entry.page;
-    else if (entry.tab == TabOptiScaler)
-        optiPage = entry.page;
-    target = entry.row;
-    targetUntil = host.nowMs + 4000.0;
-    scrollToTarget = true;
-    query[0] = 0;
+    menu.tab = entry.tab;
+    menu.mode[entry.tab] = entry.mode;
+    if (*entry.page != 0)
+        menu.page[entry.tab] = entry.page;
+    menu.hot = entry.row;
+    menu.hotUntil = host->nowMs + 4000.0;
+    menu.scrollToHot = true;
+    menu.query[0] = 0;
 }
 
-static std::vector<const Entry*> Search(const Host& host)
+static const std::vector<const Entry*>& Search()
 {
+    static std::vector<const Entry*> found;
+    static std::string last;
+    if (last == menu.query)
+        return found;
+    last = menu.query;
+    found.clear();
+
     std::vector<std::string> wanted;
-    std::stringstream in(Small(query));
+    std::stringstream in(Small(menu.query));
     for (std::string word; in >> word;)
         wanted.push_back(word);
+    if (wanted.empty())
+        return found;
 
-    std::vector<std::pair<int, const Entry*>> hits;
-    for (const auto& entry : Index(host))
+    auto all = [&](const std::string& text)
     {
-        const auto label = Small(entry.label);
-        auto in_ = [&](const std::string& text)
-        {
-            return std::all_of(wanted.begin(), wanted.end(),
-                               [&](const std::string& word) { return text.find(word) != std::string::npos; });
-        };
-        if (!in_(entry.words))
+        return std::all_of(wanted.begin(), wanted.end(),
+                           [&](const std::string& word) { return text.find(word) != std::string::npos; });
+    };
+    std::vector<std::pair<int, const Entry*>> hits;
+    for (const auto& entry : Index())
+    {
+        if (!all(entry.words))
             continue;
-        const int score = label == Small(query) ? 0 : in_(label) ? (label.starts_with(wanted[0]) ? 1 : 2) : 3;
+        const int score = (all(Small(entry.label)) ? 0 : 1) + (*entry.page != 0 || entry.tab == TabDebug ? 2 : 0);
         hits.push_back({ score, &entry });
     }
     std::stable_sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-
-    std::vector<const Entry*> out;
     for (const auto& hit : hits)
-        out.push_back(hit.second);
-    return out;
+        found.push_back(hit.second);
+    return found;
 }
 
-static void DrawResults(const Host& host, bool enter)
+static void DrawResults(Canvas& canvas, bool enter)
 {
-    const auto hits = Search(host);
+    const auto& hits = Search();
+    canvas.y += u(8);
     if (hits.empty())
     {
-        Dim("Nothing by that name");
+        const std::string text = std::string("Nothing found for \"") + menu.query + "\"";
+        Paragraph(canvas, text.c_str(), C().bone, 19);
+        Paragraph(canvas, "Try another word, such as size, delay, loot or HUD. OptiScaler's own names work too",
+                  C().dim, 16);
         return;
     }
     if (enter)
     {
-        Go(*hits[0], host);
+        Go(*hits[0]);
         return;
     }
 
-    char text[48];
-    snprintf(text, sizeof(text), "%zu found", hits.size());
-    Dim(text);
-    if (!ImGui::BeginTable("results", 2, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_NoSavedSettings))
-        return;
-    for (size_t i = 0; i < std::min<size_t>(hits.size(), 60); i++)
+    char text[64];
+    snprintf(text, sizeof(text), "%zu found. Everyday settings come first", hits.size());
+    Paragraph(canvas, text, C().dim, 16);
+    canvas.y += u(8);
+
+    const size_t shown = std::min<size_t>(hits.size(), 80);
+    for (size_t i = 0; i < shown; i++)
     {
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
+        const Entry& entry = *hits[i];
+        const float height = u(52);
         ImGui::PushID((int) i);
-        if (ImGui::Selectable(hits[i]->label.c_str(), false, ImGuiSelectableFlags_SpanAllColumns))
-            Go(*hits[i], host);
+        const auto hit = Ui::Area("hit", { canvas.x, canvas.y }, { canvas.w, height });
         ImGui::PopID();
-        ImGui::TableSetColumnIndex(1);
-        Dim(hits[i]->where.c_str());
-    }
-    ImGui::EndTable();
-    if (hits.size() > 60)
-        Dim("Type more to narrow it down.");
-}
-
-// THE WINDOW -----------------------------
-struct RailItem
-{
-    std::string id;
-    std::string name;
-    std::string group;
-    int changed = 0;
-};
-
-static void DrawRail(const Host& host, const std::vector<RailItem>& items, std::string& chosen)
-{
-    ImGui::BeginChild("rail", ImVec2(190.0f * host.scale, 0.0f), ImGuiChildFlags_NavFlattened);
-    std::string group;
-    for (const auto& item : items)
-    {
-        if (item.group != group)
+        Line(canvas.draw, canvas.x, canvas.y, canvas.w, C().line);
+        if (hit.hovered || hit.focused)
+            Ui::Box(canvas.draw, { canvas.x, canvas.y }, { canvas.w, height }, C().on);
+        const float left = canvas.w - u(330 + 150 + 32);
+        Ui::TextCut(canvas.draw, { canvas.x + u(10), canvas.y + u(4) }, left, C().bone, entry.label.c_str(), 19,
+                    Weight::SemiBold);
+        Ui::TextCut(canvas.draw, { canvas.x + u(10), canvas.y + u(29) }, left, C().dim, entry.help.c_str(), 15);
+        Ui::TextCut(canvas.draw, { canvas.x + left + u(16), canvas.y + u(16) }, u(330), C().dim, entry.where.c_str(),
+                    15);
+        if (const Item* item = *entry.row != 0 ? FindItem(entry.row) : nullptr;
+            item != nullptr && Built(*item) && item->type != 'b' && item->type != 'p' && item->type != 'I')
         {
-            group = item.group;
-            ImGui::Spacing();
-            Dim(group.c_str());
+            const auto value = ValueText(*item);
+            Ui::TextRight(canvas.draw, { canvas.x, canvas.y }, { canvas.x + canvas.w - u(10), canvas.y + height },
+                          C().bone, value.c_str(), 16);
         }
-        ImGui::PushID(item.id.c_str());
-        if (ImGui::Selectable("##page", item.id == chosen, 0, ImVec2(0.0f, ImGui::GetFrameHeight())))
-            chosen = item.id;
-        const auto from = ImGui::GetItemRectMin();
-        const auto to = ImGui::GetItemRectMax();
-        const float y = from.y + (to.y - from.y - ImGui::GetTextLineHeight()) * 0.5f;
-        auto draw = ImGui::GetWindowDrawList();
-        draw->AddText(ImVec2(from.x + 8.0f * host.scale, y), ImGui::GetColorU32(ImGuiCol_Text), item.name.c_str());
-        if (item.changed > 0)
+        if (hit.pressed)
         {
-            const auto number = std::to_string(item.changed);
-            draw->AddText(ImVec2(to.x - ImGui::CalcTextSize(number.c_str()).x - 4.0f * host.scale, y),
-                          ImGui::GetColorU32(Colors().accent), number.c_str());
+            Go(entry);
+            return;
         }
-        ImGui::PopID();
+        canvas.y += height;
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
+    if (hits.size() > shown)
+        Paragraph(canvas, "Type another word to narrow it down", C().dim, 16);
 }
 
-static void DrawPve(const Host& host)
+// THE FRAME -----------------------------
+static const char* const* ModeNames(int tab, int& count)
 {
-    std::vector<RailItem> items { { FramesPage, "Frame generation", "Picture" } };
-    for (const auto& page : kPages)
-    {
-        if (strcmp(page.id, DebugPage) != 0)
-            items.push_back({ page.id, page.name, page.group, ChangedOn(page) });
-    }
-    items.push_back({ PresetsPage, "Presets", "Presets" });
-    DrawRail(host, items, pvePage);
+    static const char* usual[] = { "Everyday", "Advanced" };
+    static const char* debug[] = { "Test tools", "Fault finding" };
+    static const char* own[] = { "This menu", "Advanced", "Credits" };
+    count = tab == TabMenu ? 3 : 2;
+    return tab == TabDebug ? debug : tab == TabMenu ? own : usual;
+}
 
-    ImGui::PushID(pvePage.c_str());
-    ImGui::BeginChild("page", ImVec2(0.0f, 0.0f), ImGuiChildFlags_NavFlattened);
-    if (!store.Found())
-        Warn("Our mod's folder was not found, so nothing here can be changed. Start the game from the launcher.");
-    if (pvePage == FramesPage)
+// Header and stripe. True when Enter was pressed in the search box.
+static bool DrawHeader(ImDrawList* draw, ImVec2 at)
+{
+    const float width = ImGui::GetWindowWidth();
+    const float height = u(76);
+    draw->AddRectFilledMultiColor(at, { at.x + width, at.y + height }, C().top1, C().top1, C().top2, C().top2);
+
+    // The logo: letters placed one by one, in orange behind and in bone in front
     {
-        DrawFrames(host);
-    }
-    else if (pvePage == PresetsPage)
-    {
-        DrawPresets(host);
-    }
-    else
-    {
-        for (const auto& page : kPages)
+        const char* word = "MARAUDERS";
+        const float spacing = u(4.3f);
+        float wide = -spacing;
+        for (const char* letter = word; *letter != 0; letter++)
         {
-            if (pvePage != page.id)
-                continue;
-            Dim(page.thisPc ? "Only on this PC." : "How the raid plays for everyone in it: the host's settings count.");
-            DrawCards(page, host);
+            const char one[2] = { *letter, 0 };
+            wide += Ui::Measure(one, 33, Weight::ExtraBold).x + spacing;
         }
-    }
-    ImGui::EndChild();
-    ImGui::PopID();
-}
-
-static void DrawOptiScaler(Host& host)
-{
-    std::vector<RailItem> items;
-    for (const auto& page : host.pages)
-        items.push_back({ page.id, page.name, page.group });
-    DrawRail(host, items, optiPage);
-
-    ImGui::PushID(optiPage.c_str());
-    ImGui::BeginChild("page", ImVec2(0.0f, 0.0f), ImGuiChildFlags_NavFlattened);
-    host.drawPage(optiPage);
-    // Its own controls don't say when they change something
-    if (GImGui->ActiveIdHasBeenEditedThisFrame && ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows))
-        unsaved = true;
-    ImGui::EndChild();
-    ImGui::PopID();
-}
-
-static void DrawDebug(const Host& host)
-{
-    const auto menu = FindRow("Features:DEBUG_MENU");
-    if (menu != nullptr && store.Found() && !store.On(*menu))
-    {
-        Dim("The debug menu is off.");
-        if (ImGui::Button("Turn it on"))
-            store.SetNumber(*menu, 1.0f);
-        return;
-    }
-
-    Dim("For testing. In a raid with others only the host should use these.");
-    CardTitle(host, "The upscaler's view");
-    if (BeginRows(host, "view"))
-    {
-        ImGui::PushID("view");
-        Words(host, "d-view", "Upscaler debug view", "FSR's working pictures over the game, for finding faults",
-              "Next start", "");
-        bool view = Config::Instance()->FsrDebugView.value_or_default();
-        if (Switch("view", view))
+        const float left = at.x + u(24);
+        float x = left + std::floor((u(216) - wide) * 0.5f);
+        const float top = at.y + u(9);
+        for (const char* letter = word; *letter != 0; letter++)
         {
-            Config::Instance()->FsrDebugView = view;
-            unsaved = true;
+            const char one[2] = { *letter, 0 };
+            Ui::Text(draw, { x + u(2), top + u(1) }, C().flare, one, 33, Weight::ExtraBold);
+            const auto taken = Ui::Text(draw, { x, top }, C().bone, one, 33, Weight::ExtraBold);
+            x += taken.x + spacing;
         }
-        ImGui::PopID();
-        ImGui::EndTable();
+        const char* under = "OFFLINE PvE";
+        float underWide = -u(4);
+        for (const char* letter = under; *letter != 0; letter++)
+        {
+            const char one[2] = { *letter, 0 };
+            underWide += Ui::Measure(one, 12.5f, Weight::SemiBold).x + u(4);
+        }
+        float ux = left + std::floor((u(216) - underWide) * 0.5f);
+        const float uy = at.y + u(52);
+        Line(draw, left, uy + u(9), ux - left - u(10), C().flare);
+        for (const char* letter = under; *letter != 0; letter++)
+        {
+            const char one[2] = { *letter, 0 };
+            const auto taken = Ui::Text(draw, { ux, uy }, C().flare, one, 12.5f, Weight::SemiBold);
+            ux += taken.x + u(4);
+        }
+        Line(draw, ux + u(6), uy + u(9), left + u(216) - ux - u(6), C().flare);
     }
-    for (const auto& page : kPages)
-    {
-        if (strcmp(page.id, DebugPage) == 0)
-            DrawCards(page, host);
-    }
-}
 
-static bool DrawTop(const Host& host)
-{
+    // Tabs
+    float x = at.x + u(24 + 216 + 20);
+    const bool searching = menu.query[0] != 0;
+    auto pad = [&](const char* name)
     {
-        Sized size(host, 1.5f);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("MARAUDERS");
-    }
-    ImGui::SameLine(0.0f, 18.0f * host.scale);
-
+        const ImVec2 from { x, at.y + u(26) };
+        Ui::Box(draw, from, { u(28), u(24) }, 0, C().dim);
+        Ui::TextCentred(draw, from, { from.x + u(28), from.y + u(24) }, C().bone, name, 14, Weight::SemiBold);
+        x += u(32);
+    };
+    if (menu.pad)
+        pad("LB");
+    ImGui::PushID("tabs");
     for (int i = 0; i < TabCount; i++)
     {
-        const bool on = tab == i && query[0] == 0;
-        ImGui::PushStyleColor(ImGuiCol_Button, on ? Colors().accent : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-        ImGui::PushStyleColor(ImGuiCol_Text, on ? Colors().ink : Colors().text);
-        if (ImGui::Button(kTabs[i]))
+        const float wide = Ui::Measure(kTabNames[i], 21, Weight::SemiBold).x + u(menu.pad ? 24 : 32);
+        ImGui::PushID(i);
+        const auto hit = Ui::Area("tab", { x, at.y }, { wide, height });
+        ImGui::PopID();
+        const bool on = menu.tab == i && !searching;
+        Ui::TextCentred(draw, { x, at.y }, { x + wide, at.y + height }, on || hit.hovered ? C().bone : C().dim,
+                        kTabNames[i], 21, Weight::SemiBold);
+        if (on)
+            draw->AddRectFilled({ x, at.y + height - u(4) }, { x + wide, at.y + height }, C().flare);
+        if (hit.pressed)
         {
-            tab = i;
-            query[0] = 0;
+            menu.tab = i;
+            menu.query[0] = 0;
+            menu.scrollTop = true;
         }
-        ImGui::PopStyleColor(2);
-        ImGui::SameLine(0.0f, 4.0f * host.scale);
+        x += wide;
+    }
+    ImGui::PopID();
+    if (menu.pad)
+        pad("RB");
+
+    // Find a setting
+    bool enter = false;
+    {
+        const float wide = u(220);
+        const float fx = at.x + width - wide - u(22);
+        const bool act = menu.query[0] != 0;
+        Framed framed(38.0f, 10.0f);
+        if (act)
+            ImGui::PushStyleColor(ImGuiCol_Border, C().flare);
+        ImGui::SetCursorScreenPos({ fx, at.y + u(19) });
+        ImGui::SetNextItemWidth(wide);
+        if (menu.focusFind)
+        {
+            ImGui::SetKeyboardFocusHere();
+            menu.focusFind = false;
+        }
+        enter =
+            ImGui::InputTextWithHint("##find", menu.pad ? "Y: find" : "Find a setting", menu.query, sizeof(menu.query),
+                                     ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll);
+        if (act)
+            ImGui::PopStyleColor();
     }
 
-    ImGui::SetNextItemWidth(std::max(120.0f * host.scale, ImGui::GetContentRegionAvail().x));
-    const bool enter =
-        ImGui::InputTextWithHint("##find", "Find a setting", query, sizeof(query),
-                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll);
-    ImGui::Separator();
+    // Stripe
+    const float sy = at.y + height;
+    draw->AddRectFilled({ at.x, sy }, { at.x + width, sy + u(5) }, C().gap);
+    draw->PushClipRect({ at.x, sy }, { at.x + width, sy + u(5) }, true);
+    const float period = std::max(4.0f, 28.0f * Ui::Scale());
+    for (float sx = at.x - u(5); sx < at.x + width; sx += period)
+        draw->AddQuadFilled({ sx + u(5), sy }, { sx + u(19), sy }, { sx + u(14), sy + u(5) }, { sx, sy + u(5) },
+                            C().flare);
+    draw->PopClipRect();
     return enter;
 }
 
-static void DrawFoot(Host& host)
+static void DrawSubBar(ImDrawList* draw, ImVec2 at)
 {
-    ImGui::Separator();
-    char text[256];
-    snprintf(text, sizeof(text), "%s   %s   %.1f ms, %.0f fps%s%s",
-             host.drawing ? host.upscalerName.c_str() : "No upscaler", host.sizes.c_str(), host.frameMs, host.fps,
-             host.upscalerTime.empty() ? "" : "   Upscaler ", host.upscalerTime.c_str());
-    Dim(text);
+    const float width = ImGui::GetWindowWidth();
+    const float height = u(52);
+    draw->AddRectFilled(at, { at.x + width, at.y + height }, C().rail);
+    Line(draw, at.x, at.y + height - 1.0f, width, C().line);
 
-    ImGui::AlignTextToFramePadding();
-    if (!store.Trouble().empty())
-        ImGui::TextColored(Colors().accent, "%s", store.Trouble().c_str());
-    else if (unsaved)
-        ImGui::TextColored(Colors().accent, "Not saved yet: Save Settings keeps it for the next start");
-    else
-        ImGui::TextDisabled("PvE settings save themselves");
+    static constexpr std::pair<const char*, const char*> about[TabCount] = {
+        { "How the game looks.", "Only on this PC." },
+        { "How smooth it runs.", "Only on this PC." },
+        { "How hard the raid is.",
+          "The host's settings count for everyone. Changes count from the next game start, unless marked." },
+        { "Who flies with you.",
+          "Settings count from the next game start. Hiring counts from the next raid, orders at once." },
+        { "What is on your screen in a raid.", "Only on this PC." },
+        { "For testing.", "With others in the raid, only the host should use these." },
+        { "This menu.", "" },
+    };
+    const bool searching = menu.query[0] != 0;
+    const char* lead = searching ? "Finding a setting." : about[menu.tab].first;
+    const char* rest = searching ? "Pick one to go there" : about[menu.tab].second;
 
-    const float padding = ImGui::GetStyle().FramePadding.x * 2.0f;
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float width = ImGui::CalcTextSize("Open Wiki").x + ImGui::CalcTextSize("Save Settings").x +
-                        ImGui::CalcTextSize("Close").x + padding * 3.0f + gap * 2.0f;
-    ImGui::SameLine();
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
-    if (ImGui::Button("Open Wiki"))
-        host.wiki();
-    ImGui::SetItemTooltip("OptiScaler's wiki");
-    ImGui::SameLine();
-    if (ImGui::Button("Save Settings"))
+    const float ty = at.y + std::floor((height - Ui::Measure("A", 17).y) * 0.5f);
+    const auto taken = Ui::Text(draw, { at.x + u(28), ty }, C().bone, lead, 17, Weight::SemiBold);
+
+    int count = 0;
+    const char* const* names = ModeNames(menu.tab, count);
+    float wide[3] {};
+    float total = 0.0f;
+    for (int i = 0; i < count; i++)
     {
-        host.save();
-        unsaved = false;
+        wide[i] = Ui::Measure(names[i], 17, Weight::SemiBold).x + u(36);
+        total += wide[i];
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Close"))
-        host.close();
-}
+    const float right = at.x + width - u(28);
+    Ui::TextCut(draw, { at.x + u(28) + taken.x + u(5), ty }, right - total - u(20) - (at.x + u(33) + taken.x), C().dim,
+                rest, 17);
 
-void OpenPage(const char* page)
-{
-    tab = TabOptiScaler;
-    optiPage = page;
-}
-
-void Draw(Host& host)
-{
-    // OptiScaler's own list can change it too
-    HoldBorderless();
-
-    const bool enter = DrawTop(host);
-
-    const float foot = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeightWithSpacing() +
-                       ImGui::GetStyle().ItemSpacing.y * 2.0f;
-    ImGui::BeginChild("middle", ImVec2(0.0f, -foot), ImGuiChildFlags_NavFlattened,
-                      tab == TabPve || tab == TabOptiScaler ? ImGuiWindowFlags_NoScrollbar : 0);
-    if (query[0] != 0 && Small(query).find_first_not_of(' ') != std::string::npos)
+    const float by = at.y + u(9);
+    if (searching)
     {
-        ImGui::BeginChild("found", ImVec2(0.0f, 0.0f));
-        DrawResults(host, enter);
-        ImGui::EndChild();
+        if (Ui::Button("clear", { right - u(90), by }, { u(90), u(34) }, "Clear", 17))
+            menu.query[0] = 0;
+        return;
     }
-    else
+    float x = right - total;
+    ImGui::PushID("modes");
+    for (int i = 0; i < count; i++)
     {
-        ImGui::PushID(tab);
-        switch (tab)
+        const bool on = menu.mode[menu.tab] == i;
+        ImGui::PushID(i);
+        const auto hit = Ui::Area("mode", { x, by }, { wide[i], u(34) });
+        ImGui::PopID();
+        Ui::Box(draw, { x, by }, { wide[i], u(34) }, on ? C().flare : C().back,
+                on || hit.hovered || hit.focused ? C().flare : C().line);
+        Ui::TextCentred(draw, { x, by }, { x + wide[i], by + u(34) }, on ? C().ink : C().bone, names[i], 17,
+                        Weight::SemiBold);
+        if (hit.pressed)
         {
-        case TabPicture:
-            DrawPicture(host);
-            break;
-        case TabPve:
-            DrawPve(host);
-            break;
-        case TabOptiScaler:
-            DrawOptiScaler(host);
-            break;
-        case TabDebug:
-            DrawDebug(host);
-            break;
-        default:
-            DrawCredits(host);
-            break;
+            menu.mode[menu.tab] = i;
+            menu.scrollTop = true;
         }
+        x += wide[i] - 1.0f;
+    }
+    ImGui::PopID();
+}
+
+static const Page* CurrentPage()
+{
+    const Page* first = nullptr;
+    for (const auto& page : kPages)
+    {
+        if (strcmp(page.tab, kTabIds[menu.tab]) != 0)
+            continue;
+        if (first == nullptr)
+            first = &page;
+        if (menu.page[menu.tab] != nullptr && strcmp(menu.page[menu.tab], page.id) == 0)
+            return &page;
+    }
+    return first;
+}
+
+static int ChangedOn(const Page& page)
+{
+    // Kept until the files are read again
+    static unsigned version = 0;
+    static int counts[std::size(kPages)];
+    if (version != store.Version())
+    {
+        version = store.Version();
+        for (int p = 0; p < (int) std::size(kPages); p++)
+        {
+            counts[p] = 0;
+            for (int c = 0; c < kPages[p].count; c++)
+                for (int i = 0; i < kPages[p].cards[c].count; i++)
+                    counts[p] += OwnChange(kPages[p].cards[c].items[i]) ? 1 : 0;
+        }
+    }
+    return counts[&page - kPages];
+}
+
+static void DrawRail()
+{
+    auto canvas = Begin(0, 4);
+    const float width = ImGui::GetContentRegionAvail().x;
+    const char* group = "";
+    const Page* current = CurrentPage();
+    for (const auto& page : kPages)
+    {
+        if (strcmp(page.tab, kTabIds[menu.tab]) != 0)
+            continue;
+        if (strcmp(group, page.group) != 0)
+        {
+            group = page.group;
+            canvas.y += u(12);
+            canvas.y += Ui::Text(canvas.draw, { canvas.x + u(18), canvas.y }, C().flare, group, 15).y + u(3);
+        }
+        const float height = Ui::Measure(page.name, 19).y + u(10);
+        ImGui::PushID(page.id);
+        const auto hit = Ui::Area("rail", { canvas.x, canvas.y }, { width, height });
+        ImGui::PopID();
+        const bool on = &page == current;
+        if (on)
+        {
+            Ui::Box(canvas.draw, { canvas.x, canvas.y }, { width, height }, C().on);
+            canvas.draw->AddRectFilled({ canvas.x, canvas.y }, { canvas.x + u(4), canvas.y + height }, C().flare);
+        }
+        Ui::TextCut(canvas.draw, { canvas.x + u(18), canvas.y + u(5) }, width - u(42),
+                    on || hit.hovered ? C().bone : C().dim, page.name, 19);
+        if (const int changed = ChangedOn(page); changed > 0)
+        {
+            const auto number = std::to_string(changed);
+            Ui::TextRight(canvas.draw, { canvas.x, canvas.y }, { canvas.x + width - u(14), canvas.y + height },
+                          C().flare, number.c_str(), 15);
+        }
+        if (hit.pressed)
+        {
+            menu.page[menu.tab] = page.id;
+            menu.scrollTop = true;
+        }
+        canvas.y += height;
+    }
+    End(canvas, 14);
+}
+
+static void DrawAdvanced(const Page& page)
+{
+    auto canvas = Begin(24, 14);
+    const float buttonWidth = Ui::Measure("Reset this page", 16).x + u(24);
+    if (Ui::Button("resetpage", { canvas.x + canvas.w - buttonWidth, canvas.y }, { buttonWidth, u(32) },
+                   "Reset this page", 16))
+        menu.popup = Popup::ResetPage;
+    Paragraph(canvas, page.name, C().bone, 23, Weight::SemiBold);
+    Paragraph(canvas, page.about, C().dim, 16);
+    canvas.y += u(8);
+    for (int c = 0; c < page.count; c++)
+    {
+        ImGui::PushID(c);
+        DrawCard(canvas, page.cards[c], false);
         ImGui::PopID();
     }
-    ImGui::EndChild();
+    End(canvas, 22);
+}
 
-    DrawFoot(host);
+static bool OnPage(const Page& page, const Item* item)
+{
+    for (int c = 0; c < page.count; c++)
+        for (int i = 0; i < page.cards[c].count; i++)
+            if (&page.cards[c].items[i] == item)
+                return true;
+    return false;
+}
+
+// Says in plain words what the control pointed at does
+static void DrawHelpLine(ImDrawList* draw, ImVec2 at, const Page& page)
+{
+    const float width = ImGui::GetWindowWidth();
+    const float height = u(48);
+    draw->AddRectFilled(at, { at.x + width, at.y + height }, C().hull);
+    Line(draw, at.x, at.y, width, C().line);
+
+    static const Item* last = nullptr;
+    if (menu.help != nullptr)
+        last = menu.help;
+    // Only of the page on screen
+    const Item* item = last != nullptr && OnPage(page, last) ? last : nullptr;
+    for (int c = 0; c < page.count && item == nullptr; c++)
+        for (int i = 0; i < page.cards[c].count && item == nullptr; i++)
+            if (*page.cards[c].items[i].help != 0)
+                item = &page.cards[c].items[i];
+    if (item == nullptr)
+        return;
+
+    std::string usual;
+    if (item->row != nullptr || item->cfg != nullptr)
+    {
+        if (item->type == 'c' || item->type == 'R')
+            usual = item->usual >= 0.5f ? "On" : "Off";
+        else if (item->type == 'o' || item->type == 'm')
+        {
+            std::string held;
+            const auto parts = Parts(item->options, held);
+            const int index = (int) item->usual;
+            if (index >= 0 && index < (int) parts.size())
+                usual = parts[index];
+        }
+        else if (item->type == 's')
+            usual = Words(*item, item->usual);
+        else if (item->type == 'g' && item->row != nullptr && item->row2 != nullptr)
+            usual = Words(*item, item->row->usual) + " to " + Words(*item, item->row2->usual);
+    }
+    if (!usual.empty())
+        usual = "Usual: " + usual;
+    if (item->when != 0)
+        usual += std::string(usual.empty() ? "" : ". ") +
+                 (item->when == 'r' ? "Counts from the next raid" : "Counts from the next start");
+
+    const float ty = at.y + std::floor((height - Ui::Measure("A", 17).y) * 0.5f);
+    const auto name = Ui::Text(draw, { at.x + u(24), ty }, C().bone, item->label, 17, Weight::SemiBold);
+    const float right = usual.empty() ? 0.0f : Ui::Measure(usual.c_str(), 16).x + u(14);
+    Ui::TextCut(draw, { at.x + u(24) + name.x + u(14), ty }, width - name.x - right - u(62), C().dim, item->help, 17);
+    if (!usual.empty())
+        Ui::TextRight(draw, { at.x, at.y }, { at.x + width - u(24), at.y + height }, C().dim, usual.c_str(), 16);
+}
+
+// Back to the usual, what the Everyday page shows
+static void ResetEveryday()
+{
+    auto config = Config::Instance();
+    auto reset = [](std::initializer_list<const char*> ids)
+    {
+        for (const auto id : ids)
+            ResetItem(ById(id));
+    };
+    switch (menu.tab)
+    {
+    case TabPicture:
+        PickQuality(1);
+        config->OverrideSharpness.reset();
+        config->Sharpness.reset();
+        SetEdges(0);
+        reset({ "Features:FOV", "Features:MOTION_BLUR", "Features:FP_MASK" });
+        Changed();
+        break;
+    case TabRate:
+        SetLimit(0);
+        SetVsync(0);
+        config->FN_ForceReflex.reset();
+        PickMaker(0);
+        config->FGHUDFix.reset();
+        config->ShowFps.reset();
+        config->FpsOverlayType.reset();
+        SetChoice(ById("directx"), 0);
+        Changed();
+        break;
+    case TabRaid:
+        reset({ "length", "gate", "condition", "Spawns:CREWS", "Crews:BARON", "Loot:FLOOR_LOOT", "Loot:BODY_LOOT",
+                "Features:KEEP_PROGRESS_ON_DEATH" });
+        break;
+    case TabCrew:
+        reset({ "Your crew:FOLLOW_NEAR", "Your crew:BASE_HP" });
+        break;
+    case TabMap:
+        reset({ "Features:MINIMAP", "maplook", "mapsize", "mapsolid", "mapminimal", "Features:MAP_TASKS",
+                "Features:CREW_HUD", "Features:HINTS", "Features:DEATH_SCREEN" });
+        break;
+    case TabMenu:
+        reset({ "10476", "10477", "10479", "maplook" });
+        config->MenuScale.reset();
+        Changed();
+        break;
+    default:
+        break;
+    }
+}
+
+// The last frames as a line
+static float Graph(ImDrawList* draw, float x, float y, const float* values, int count)
+{
+    float least = values[0];
+    float most = values[0];
+    for (int i = 1; i < count; i++)
+    {
+        least = std::min(least, values[i]);
+        most = std::max(most, values[i]);
+    }
+    const float span = std::max(most - least, 4.0f);
+    const float height = u(24);
+    ImVec2 points[46];
+    count = std::min(count, 46);
+    for (int i = 0; i < count; i++)
+        points[i] = { x + 2.4f * Ui::Scale() * (float) i,
+                      y + height - 2.0f - (values[i] - least) / span * (height - 4.0f) };
+    draw->AddPolyline(points, count, C().flare, 0, std::max(1.0f, 2.0f * Ui::Scale()));
+    return u(110);
+}
+
+static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
+{
+    const float width = ImGui::GetWindowWidth();
+    draw->AddRectFilled(at, { at.x + width, at.y + height }, C().rail);
+    Line(draw, at.x, at.y, width, C().line);
+
+    // The live line
+    float x = at.x + u(24);
+    const float y = at.y + u(10);
+    auto part = [&](const char* under, const char* value)
+    {
+        if (*under != 0)
+            x += Ui::Text(draw, { x, y + u(2) }, C().dim, under, 15).x + u(6);
+        x += Ui::Text(draw, { x, y }, C().bone, value, 17).x + u(20);
+    };
+    char text[96];
+    part("", host->drawing ? host->upscalerName : "No upscaler");
+    if (host->drawing)
+        part("Draws", host->drawsAt);
+    part("DirectX", host->dx12 ? "12" : "11");
+    static const char* outputs[] = { "Off", "FSR", "DLSS", "XeFG", "Reprojection", "Flip Meter" };
+    part("Frame generation", outputs[std::clamp(host->fgRunning, 0, 5)]);
+    snprintf(text, sizeof(text), "%.1f ms, %.0f fps", host->frameMs, host->fps);
+    part("Frame", text);
+    x += Graph(draw, x, y, host->frames, 46) + u(20);
+    if (host->upscalerMs >= 0.0f && x < at.x + width - u(170))
+    {
+        snprintf(text, sizeof(text), "%.2f ms", host->upscalerMs);
+        part("Upscaler", text);
+    }
+
+    // What waits, what went wrong, and the buttons
+    const float ay = at.y + u(42);
+    const float right = at.x + width - u(24);
+    const float closeWidth = Ui::Measure("Close", 19, Weight::SemiBold).x + u(48);
+    const bool close = Ui::CutButton("close", { right - closeWidth, ay }, { closeWidth, u(38) }, "Close", 19, true);
+
+    const bool everyday = menu.query[0] == 0 && menu.mode[menu.tab] == 0 && menu.tab != TabDebug;
+    if (everyday)
+    {
+        const float resetWidth = Ui::Measure("Reset this page", 18).x + u(28);
+        if (Ui::Button("reset", { right - closeWidth - u(8) - resetWidth, ay }, { resetWidth, u(38) },
+                       "Reset this page", 18))
+            menu.popup = Popup::ResetPage;
+    }
+
+    float tx = at.x + u(24);
+    const float ty = ay + std::floor((u(38) - Ui::Measure("A", 16).y) * 0.5f);
+    if (!store.Trouble().empty())
+        Ui::Text(draw, { tx, ty }, C().flare, store.Trouble().c_str(), 16);
+    else if (!menu.waiting.empty())
+    {
+        const size_t count = menu.waiting.size();
+        snprintf(text, sizeof(text), "%zu change%s for the next game start", count, count == 1 ? " waits" : "s wait");
+        tx += Ui::Text(draw, { tx, ty }, C().flare, text, 16).x + u(10);
+        if (Ui::Button("show", { tx, ay + u(5) }, { u(70), u(28) }, "Show", 16))
+            menu.popup = Popup::Todo;
+    }
+    else if (menu.pad)
+    {
+        static const std::pair<const char*, const char*> signs[] = { { "A", "Change" },
+                                                                     { "B", "Close" },
+                                                                     { "Y", "Find" } };
+        for (const auto& [sign, words] : signs)
+        {
+            draw->AddCircle({ tx + u(13), ay + u(19) }, u(12), C().dim);
+            Ui::TextCentred(draw, { tx, ay + u(7) }, { tx + u(26), ay + u(31) }, C().bone, sign, 14, Weight::SemiBold);
+            tx += u(32);
+            tx += Ui::Text(draw, { tx, ty }, C().dim, words, 16).x + u(14);
+        }
+    }
+    else
+        Ui::Text(draw, { tx, ty }, C().dim, "Everything saves by itself", 16);
+
+    if (close)
+        host->close();
+}
+
+// The question box over the page
+static void DrawPopup()
+{
+    if (menu.popup == Popup::None)
+    {
+        menu.popupOpen = false;
+        return;
+    }
+    if (!menu.popupOpen)
+    {
+        ImGui::OpenPopup("##ask");
+        menu.popupOpen = true;
+    }
+
+    const auto window = ImGui::GetWindowPos();
+    const auto size = ImGui::GetWindowSize();
+    ImGui::SetNextWindowPos({ window.x + size.x * 0.5f, window.y + size.y * 0.5f }, ImGuiCond_Always, { 0.5f, 0.5f });
+    ImGui::SetNextWindowSize({ u(600), 0.0f });
+    ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, IM_COL32(10, 7, 6, 184));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+
+    bool done = false;
+    if (ImGui::BeginPopupModal("##ask", nullptr,
+                               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings))
+    {
+        const auto at = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(at, { at.x + u(600), at.y + u(4) }, C().flare);
+        Canvas canvas { ImGui::GetWindowDrawList(), at.x + u(24), at.y + u(24), u(552) };
+
+        std::string title;
+        std::string words;
+        std::string yes;
+        std::string no = "Keep mine";
+        if (menu.popup == Popup::Difficulty)
+        {
+            title = std::string("Use ") + kDifficulties[menu.asked].name + "?";
+            words = "It sets how everyone fights. The settings you changed yourself go back to the usual first.";
+            yes = std::string("Use ") + kDifficulties[menu.asked].name;
+        }
+        else if (menu.popup == Popup::ResetPage)
+        {
+            title = "Reset this page?";
+            words = "Every setting on it goes back to the usual.";
+            yes = "Reset it";
+        }
+        else
+        {
+            title = "Waiting for the next game start";
+            yes = "Fine";
+            no = "Undo these";
+        }
+
+        Paragraph(canvas, title.c_str(), C().bone, 22, Weight::SemiBold);
+        canvas.y += u(6);
+        if (!words.empty())
+            Paragraph(canvas, words.c_str(), C().dim, 18);
+        if (menu.popup == Popup::Todo)
+        {
+            for (const auto& waiting : menu.waiting)
+            {
+                Line(canvas.draw, canvas.x, canvas.y, canvas.w, C().line);
+                canvas.y += u(7);
+                const float line = Ui::Measure("A", 18).y;
+                Ui::Text(canvas.draw, { canvas.x, canvas.y }, C().bone, waiting.name.c_str(), 18);
+                const auto value = waiting.from + " now, then " + waiting.to;
+                Ui::TextRight(canvas.draw, { canvas.x, canvas.y }, { canvas.x + canvas.w, canvas.y + line }, C().dim,
+                              value.c_str(), 18);
+                canvas.y += line + u(7);
+            }
+        }
+        canvas.y += u(16);
+
+        const float yesWidth = Ui::Measure(yes.c_str(), 19, Weight::SemiBold).x + u(36);
+        const float noWidth = Ui::Measure(no.c_str(), 18).x + u(36);
+        if (Ui::CutButton("yes", { canvas.x, canvas.y }, { yesWidth, u(40) }, yes.c_str(), 19, true))
+        {
+            if (menu.popup == Popup::Difficulty)
+                store.ApplyDifficulty(kDifficulties[menu.asked]);
+            else if (menu.popup == Popup::ResetPage)
+            {
+                if (menu.mode[menu.tab] == 0)
+                    ResetEveryday();
+                else if (const Page* page = CurrentPage())
+                {
+                    for (int c = 0; c < page->count; c++)
+                        for (int i = 0; i < page->cards[c].count; i++)
+                            ResetItem(page->cards[c].items[i]);
+                }
+            }
+            done = true;
+        }
+        if (Ui::Button("no", { canvas.x + yesWidth + u(8), canvas.y }, { noWidth, u(40) }, no.c_str(), 18))
+        {
+            if (menu.popup == Popup::Todo)
+            {
+                // A copy: undoing changes the list
+                const auto waiting = menu.waiting;
+                for (const auto& one : waiting)
+                    one.undo();
+                menu.waiting.clear();
+            }
+            done = true;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight))
+            done = true;
+        ImGui::SetCursorScreenPos({ at.x, canvas.y + u(40) + u(22) });
+        ImGui::Dummy({ u(600), 1.0f });
+        if (done)
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    else
+        done = true;
+
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor();
+    if (done)
+    {
+        menu.popup = Popup::None;
+        menu.popupOpen = false;
+    }
+}
+
+static void PadInput()
+{
+    static const ImGuiKey keys[] = { ImGuiKey_GamepadL1,       ImGuiKey_GamepadR1,        ImGuiKey_GamepadFaceUp,
+                                     ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadDpadUp,
+                                     ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadDpadLeft,  ImGuiKey_GamepadDpadRight,
+                                     ImGuiKey_GamepadLStickUp, ImGuiKey_GamepadLStickDown };
+    auto& io = ImGui::GetIO();
+    for (const auto key : keys)
+        if (ImGui::IsKeyDown(key))
+            menu.pad = true;
+    if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f || io.MouseDown[0])
+        menu.pad = false;
+
+    if (menu.popup != Popup::None || ImGui::IsAnyItemActive() || menu.keyWaiting != nullptr)
+        return;
+    const int step = ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)   ? -1
+                     : ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1
+                                                                      : 0;
+    if (step != 0)
+    {
+        menu.tab = (menu.tab + step + TabCount) % TabCount;
+        menu.query[0] = 0;
+        menu.scrollTop = true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false))
+        menu.focusFind = true;
+    if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) &&
+        !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))
+    {
+        if (menu.query[0] != 0)
+            menu.query[0] = 0;
+        else
+            host->close();
+    }
+}
+
+// WHAT OPTISCALER CALLS -----------------------------
+static constexpr float kDesignWidth = 1280.0f;
+static constexpr float kHeader = 76.0f + 5.0f + 52.0f;
+static constexpr float kMiddle = 812.0f;
+static constexpr float kFoot = 90.0f;
+
+static float ScaleFor(const ImVec2& screen, float userScale)
+{
+    float scale = screen.y / 1440.0f * (userScale > 0.0f ? userScale : 1.0f);
+    // The whole window stays on the screen
+    scale = std::min({ scale, (screen.x - 20.0f) / kDesignWidth, (screen.y - 20.0f) / (kHeader + kMiddle + kFoot) });
+    return std::max(scale, 0.45f);
+}
+
+ImVec2 WindowSize(const ImVec2& screen, float userScale)
+{
+    Ui::SetScale(ScaleFor(screen, userScale));
+    return { u(kDesignWidth), u(kHeader) + u(kMiddle) + u(kFoot) };
+}
+
+void LoadFonts() { Ui::LoadFonts(); }
+
+static constexpr int kColors = 21;
+static constexpr int kVars = 10;
+
+void PushLook(double nowMs, float userScale)
+{
+    FindFolder();
+    store.Refresh(nowMs);
+
+    static unsigned version = 0;
+    if (version != store.Version())
+    {
+        version = store.Version();
+        static const Row look = []
+        {
+            Row row {};
+            row.type = 'o';
+            row.keep = Keep::File;
+            row.key = "config/map_look.txt";
+            row.values = "hull|chart|scope";
+            return row;
+        }();
+        Ui::SetLook(store.Choice(look));
+    }
+    Ui::SetScale(ScaleFor(ImGui::GetIO().DisplaySize, userScale));
+
+    const auto& c = C();
+    const std::pair<ImGuiCol, ImU32> colors[kColors] = {
+        { ImGuiCol_Text, c.bone },
+        { ImGuiCol_TextDisabled, c.dim },
+        { ImGuiCol_WindowBg, c.hull },
+        { ImGuiCol_ChildBg, 0 },
+        { ImGuiCol_PopupBg, c.hull },
+        { ImGuiCol_Border, c.line },
+        { ImGuiCol_FrameBg, c.back },
+        { ImGuiCol_FrameBgHovered, c.back },
+        { ImGuiCol_FrameBgActive, c.on },
+        { ImGuiCol_ScrollbarBg, 0 },
+        { ImGuiCol_ScrollbarGrab, c.edge },
+        { ImGuiCol_ScrollbarGrabHovered, c.flare },
+        { ImGuiCol_ScrollbarGrabActive, c.flare },
+        { ImGuiCol_Button, c.back },
+        { ImGuiCol_ButtonHovered, c.on },
+        { ImGuiCol_ButtonActive, c.on },
+        { ImGuiCol_Header, c.on },
+        { ImGuiCol_HeaderHovered, c.on },
+        { ImGuiCol_HeaderActive, c.on },
+        { ImGuiCol_NavCursor, c.patina },
+        { ImGuiCol_TextSelectedBg, Ui::Fade(c.flare, 0.35f) },
+    };
+    for (const auto& [slot, color] : colors)
+        ImGui::PushStyleColor(slot, color);
+
+    // Square, like a plate, and nothing between the parts but what the design draws
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(u(8), u(4)));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, std::max(6.0f, u(10)));
+}
+
+void PopLook()
+{
+    ImGui::PopStyleVar(kVars);
+    ImGui::PopStyleColor(kColors);
+}
+
+void OpenPage(const char* tab, const char* page)
+{
+    for (int i = 0; i < TabCount; i++)
+    {
+        if (strcmp(kTabIds[i], tab) != 0)
+            continue;
+        menu.tab = i;
+        menu.mode[i] = 1;
+        for (const auto& entry : kPages)
+            if (strcmp(entry.id, page) == 0)
+                menu.page[i] = entry.id;
+    }
+}
+
+void Closed(const std::function<void()>& save)
+{
+    if (menu.dirty)
+    {
+        save();
+        menu.dirty = false;
+    }
+    menu.popup = Popup::None;
+    menu.popupOpen = false;
+    menu.dragged.clear();
+    menu.keyWaiting = nullptr;
+}
+
+void Draw(Host& given)
+{
+    host = &given;
+    // OptiScaler's own hotkeys and files can change it too
+    HoldBorderless();
+    PadInput();
+
+    const auto at = ImGui::GetWindowPos();
+    const auto size = ImGui::GetWindowSize();
+    auto draw = ImGui::GetWindowDrawList();
+    menu.help = nullptr;
+
+    const bool enter = DrawHeader(draw, at);
+    const bool searching = menu.query[0] != 0 && Small(menu.query).find_first_not_of(' ') != std::string::npos;
+    DrawSubBar(draw, { at.x, at.y + u(76) + u(5) });
+
+    const float top = at.y + u(76) + u(5) + u(52);
+    const float foot = u(kFoot);
+    const float middle = at.y + size.y - foot - top;
+    const bool advanced = !searching && menu.mode[menu.tab] == 1 && menu.tab != TabDebug;
+    const Page* page = advanced ? CurrentPage() : nullptr;
+    const float helpLine = page != nullptr ? u(48) : 0.0f;
+
+    ImGui::PushID(menu.tab);
+    if (page != nullptr)
+    {
+        const float rail = u(214);
+        draw->AddRectFilled({ at.x, top }, { at.x + rail, top + middle - helpLine }, C().rail);
+        draw->AddRectFilled({ at.x + rail - 1.0f, top }, { at.x + rail, top + middle - helpLine }, C().line);
+        ImGui::SetCursorScreenPos({ at.x, top });
+        ImGui::BeginChild("rail", { rail - 1.0f, middle - helpLine }, ImGuiChildFlags_NavFlattened);
+        DrawRail();
+        ImGui::EndChild();
+
+        page = CurrentPage();
+        ImGui::SetCursorScreenPos({ at.x + rail, top });
+        ImGui::PushID(page->id);
+        if (menu.scrollTop)
+            ImGui::SetNextWindowScroll({ 0.0f, 0.0f });
+        ImGui::BeginChild("page", { size.x - rail - 1.0f, middle - helpLine }, ImGuiChildFlags_NavFlattened);
+        DrawAdvanced(*page);
+        ImGui::EndChild();
+        ImGui::PopID();
+    }
+    else
+    {
+        ImGui::SetCursorScreenPos({ at.x, top });
+        ImGui::PushID(searching ? 100 : menu.mode[menu.tab]);
+        if (menu.scrollTop)
+            ImGui::SetNextWindowScroll({ 0.0f, 0.0f });
+        ImGui::BeginChild("middle", { size.x - 1.0f, middle }, ImGuiChildFlags_NavFlattened);
+        auto canvas = Begin(28, 4);
+        // The tab and the mode may change while drawing; the next frame shows the new one
+        const int tab = menu.tab;
+        const int mode = menu.mode[tab];
+        if (searching)
+            DrawResults(canvas, enter);
+        else if (tab == TabDebug)
+            DrawDebug(canvas, mode == 1);
+        else if (tab == TabMenu && mode == 2)
+            DrawCredits(canvas);
+        else
+        {
+            switch (tab)
+            {
+            case TabPicture:
+                DrawPicture(canvas);
+                break;
+            case TabRate:
+                DrawRate(canvas);
+                break;
+            case TabRaid:
+                DrawRaid(canvas);
+                break;
+            case TabCrew:
+                DrawCrew(canvas);
+                break;
+            case TabMap:
+                DrawMap(canvas);
+                break;
+            default:
+                DrawMenuTab(canvas);
+                break;
+            }
+        }
+        End(canvas, 8);
+        ImGui::EndChild();
+        ImGui::PopID();
+    }
+    menu.scrollTop = false;
+    ImGui::PopID();
+
+    if (page != nullptr)
+        DrawHelpLine(draw, { at.x, top + middle - helpLine }, *page);
+    DrawFoot(draw, { at.x, at.y + size.y - foot }, foot);
+    DrawPopup();
+
+    // Everything saves by itself, a second after the last change
+    if (menu.dirty && given.nowMs - menu.changedAt > 1000.0 && !ImGui::IsAnyItemActive())
+    {
+        given.save();
+        menu.dirty = false;
+    }
+    host = nullptr;
 }
 } // namespace Marauders

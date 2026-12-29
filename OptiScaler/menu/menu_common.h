@@ -216,7 +216,6 @@ class MenuCommon
 
     // Marauders PvE menu (menu/marauders), drawn in place of the header, tabs and footer
     static void RenderMarauders(RenderMenuContext& ctx);
-    static void RenderMaraudersPage(RenderMenuContext& ctx, const std::string& id);
     static bool PickMaraudersUpscaler(RenderMenuContext& ctx, int pick);
     static void PlotLinesWithRange(const char* label, float (*values_getter)(void* data, int idx), void* data,
                                    int values_count, int values_offset, const char* overlay_text, ImVec2 graph_size,

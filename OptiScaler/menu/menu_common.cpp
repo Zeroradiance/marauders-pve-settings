@@ -12033,118 +12033,7 @@ static void RenderGameInfoRow(State& state, const GpuInformation& primaryGpu, IF
 }
 
 // MARAUDERS PVE MENU -----------------------------
-namespace
-{
-struct MaraudersPage
-{
-    const char* id;
-    const char* name;
-    const char* group;
-    std::vector<const char*> boxes; // Ids from GetMenuBoxes
-};
-} // namespace
-
-// OptiScaler's boxes, a page for each subject
-static const std::vector<MaraudersPage>& MaraudersPages()
-{
-    static const std::vector<MaraudersPage> pages = {
-        { "upscaler", "Upscaler", "Picture", { "upscaler" } },
-        { "sharp", "Sharpness", "Picture", { "sharpness" } },
-        { "size", "Size and scaling", "Picture", { "upscale_ratio", "output_scaling" } },
-        { "textures", "Textures", "Picture", { "mipmap", "anisotropy" } },
-        { "magnifier", "Magnifier", "Picture", { "magnifier" } },
-        { "rate", "Frame rate, V-Sync", "Frames", { "framerate", "vsync" } },
-        { "latency", "Low latency", "Frames", { "low_latency" } },
-        { "fg", "Frame generation", "Frames", { "fg_selection" } },
-        { "fsrfg", "FSR frame gen", "Frames", { "fg_fsrfg" } },
-        { "xefg", "XeFG", "Frames", { "fg_xefg" } },
-        { "dlssg", "DLSSG, Flip Meter", "Frames", { "fg_dlssg", "fg_flipmeter", "fg_nvngx" } },
-        { "optifg", "OptiFG", "Frames", { "fg_optifg" } },
-        { "reproj", "Reprojection", "Frames", { "fg_reprojection" } },
-        { "fixes", "Picture fixes", "Game fixes", { "init_flags", "fsr_common" } },
-        { "inputs",
-          "Inputs and hooks",
-          "Game fixes",
-          { "upscaler_inputs", "spoofing", "plugins", "shaders_limits", "active_quirks", "loaded_asi_plugins" } },
-        { "barriers", "Barriers, root sig.", "Game fixes", { "barriers", "root_signatures" } },
-        { "overlay", "FPS overlay", "Menu", { "fps_overlay" } },
-        { "menu", "This menu, keys", "Menu", { "menu_scale", "keybinds", "theme" } },
-        { "custom", "Custom tab", "Menu", { "custom_tab" } },
-        { "status",
-          "Status and log",
-          "Menu",
-          { "logging", "status_system", "status_detected", "status_hooks", "status_init", "shader_times" } },
-    };
-    return pages;
-}
-
-static constexpr const char* maraudersPluginPage = "plugin:";
-
-void MenuCommon::RenderMaraudersPage(RenderMenuContext& ctx, const std::string& id)
-{
-    if (id.starts_with(maraudersPluginPage))
-    {
-        const int index = atoi(id.c_str() + strlen(maraudersPluginPage));
-        if (index < (int) PluginApi::GetTabs().size())
-            PluginApi::DrawTab(index, ctx.menuResScale, pluginTextColor);
-        return;
-    }
-
-    size_t count = 0;
-    const MenuBox* boxes = GetMenuBoxes(count);
-    const float startY = ImGui::GetCursorPosY();
-
-    auto draw = [&](const char* boxId)
-    {
-        for (size_t i = 0; i < count; i++)
-        {
-            if (strcmp(boxes[i].id, boxId) != 0)
-                continue;
-            ImGui::PushID(boxId);
-            RenderMenuBox(ctx, boxes[i]);
-            ImGui::PopID();
-        }
-    };
-
-    if (id == "upscaler")
-    {
-        // Why the upscaler's settings are missing. Our own words, OptiScaler's ask for a setting this game doesn't have
-        if (ctx.currentFeature == nullptr || !ctx.currentFeature->IsInited())
-            ImGui::TextWrapped("No upscaler is at work here. These settings show in a raid, with upscaling on.");
-    }
-
-    // Anything a newer OptiScaler adds that has no page yet
-    if (id == "more")
-    {
-        for (size_t i = 0; i < count; i++)
-        {
-            const bool placed =
-                std::ranges::any_of(MaraudersPages(),
-                                    [&](const MaraudersPage& page)
-                                    {
-                                        return std::ranges::any_of(page.boxes, [&](const char* box)
-                                                                   { return strcmp(box, boxes[i].id) == 0; });
-                                    });
-            if (!placed)
-                draw(boxes[i].id);
-        }
-    }
-
-    for (const auto& page : MaraudersPages())
-    {
-        if (id != page.id)
-            continue;
-        for (const auto box : page.boxes)
-            draw(box);
-        if (id == "custom" && ctx.config->CustomTabEnabled.value_or_default())
-            RenderCustomTab(ctx);
-    }
-
-    if (ImGui::GetCursorPosY() == startY)
-        ImGui::TextWrapped("Nothing to set here right now. This page fills once what it is about is in use.");
-}
-
-// Switches to one of the four upscalers the launcher offers, in the order of Marauders::Pick
+// Switches to one of the menu's upscalers, in the order of Marauders::Pick
 bool MenuCommon::PickMaraudersUpscaler(RenderMenuContext& ctx, int pick)
 {
     auto& state = ctx.state;
@@ -12163,6 +12052,10 @@ bool MenuCommon::PickMaraudersUpscaler(RenderMenuContext& ctx, int pick)
     case Marauders::Pick::Fsr4:
         dx11 = Upscaler::FFX_on12;
         dx12 = Upscaler::FFX;
+        break;
+    case Marauders::Pick::Fsr2:
+        dx11 = Upscaler::FSR22;
+        dx12 = Upscaler::FSR22;
         break;
     case Marauders::Pick::XeSS:
         dx11 = Upscaler::XeSS_on12;
@@ -12225,29 +12118,64 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
     // OptiScaler's own links to its tabs lead to our pages
     if (requestedMenuTab != nullptr)
     {
-        Marauders::OpenPage(strcmp(requestedMenuTab, "Menu") == 0 ? "custom" : "upscaler");
+        if (strcmp(requestedMenuTab, "Menu") == 0)
+            Marauders::OpenPage("menu", "custom");
+        else
+            Marauders::OpenPage("picture", "upscaler");
         requestedMenuTab = nullptr;
     }
 
     Marauders::Host host;
-    host.scale = ctx.menuResScale;
-    host.sizedFonts = UsesHQFont();
+    // Kept here, the menu only reads them while it draws
+    static std::string upscalerName;
+    static std::string drawsAt;
+    static std::string shownAt;
+
+    host.userScale = config->MenuScale.value_or(0.0f);
     host.dx12 = state.swapchainApi == API::DX12;
     host.rtx = ctx.primaryGpu->dlssCapable;
+    host.intel = ctx.primaryGpu->vendorId == VendorId::Intel;
     host.drawing = IsUpscalerActive(feature);
     host.nowMs = ctx.now;
     host.frameMs = ctx.frameTime;
     host.fps = ctx.frameRate;
-    host.menuKey = Keybind::KeyNameFromVirtualKeyCode(config->ShortcutKey.value_or_default());
+
+    const size_t frameCount = std::min(state.frameTimes.size(), std::size(host.frames));
+    for (size_t i = 0; i < frameCount; i++)
+        host.frames[std::size(host.frames) - frameCount + i] =
+            (float) state.frameTimes[state.frameTimes.size() - frameCount + i];
 
     if (host.drawing)
     {
-        host.upscalerName = NameWithVersion(feature);
-        host.sizes = StrFmt("%ux%u -> %ux%u", feature->RenderWidth(), feature->RenderHeight(), feature->TargetWidth(),
-                            feature->TargetHeight());
+        upscalerName = NameWithVersion(feature);
+        drawsAt = StrFmt("%ux%u", feature->RenderWidth(), feature->RenderHeight());
+        shownAt = drawsAt + StrFmt(" -> %ux%u", feature->TargetWidth(), feature->TargetHeight());
+        host.upscalerName = upscalerName.c_str();
+        host.drawsAt = drawsAt.c_str();
+        host.shownAt = shownAt.c_str();
         if (!ctx.upscalers.empty() && ctx.upscalers[0].gpuTime.has_value())
-            host.upscalerTime = StrFmt("%.2f ms", ctx.upscalers[0].gpuTime.value());
+            host.upscalerMs = (float) ctx.upscalers[0].gpuTime.value();
     }
+
+    if (state.activeFgInput != FGInput::NoFG)
+        host.fgRunning = (int) state.activeFgOutput;
+
+    // NVIDIA's frame generation files, looked for every few seconds
+    static bool dlssgFiles = false;
+    static double lookedAt = -1.0e9;
+    if (ctx.now - lookedAt > 5000.0)
+    {
+        lookedAt = ctx.now;
+        std::error_code error;
+        const auto folder = std::filesystem::path(config->MainDllPath.value_or(L".")) / L"streamline";
+        dlssgFiles = std::filesystem::exists(folder / L"sl.interposer.dll", error) &&
+                     std::filesystem::exists(folder / L"nvngx_dlssg.dll", error);
+    }
+    host.dlssgFiles = dlssgFiles;
+
+    FFXFeature::EnsureVersionsDx12();
+    if (!state.ffxUpscalerVersionsDx12.names.empty())
+        host.ffxVersions = &state.ffxUpscalerVersionsDx12.names;
 
     // What is at work, or what the settings name while nothing is
     const auto named = host.drawing             ? feature->GetUpscalerType()
@@ -12277,27 +12205,14 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
     case Upscaler::DLSS_on12:
         host.picked = Marauders::Pick::DLSS;
         break;
+    case Upscaler::FSR22:
+    case Upscaler::FSR22_on12:
+        host.picked = Marauders::Pick::Fsr2;
+        break;
     default:
         break;
     }
 
-    for (const auto& page : MaraudersPages())
-        host.pages.push_back({ page.id, page.name, page.group });
-
-    // Only when there is something on it
-    size_t boxCount = 0;
-    const MenuBox* boxes = GetMenuBoxes(boxCount);
-    size_t placed = 0;
-    for (const auto& page : MaraudersPages())
-        placed += page.boxes.size();
-    if (placed < boxCount)
-        host.pages.push_back({ "more", "More", "Menu" });
-
-    const auto pluginTabs = PluginApi::GetTabs();
-    for (size_t i = 0; i < pluginTabs.size(); i++)
-        host.pages.push_back({ maraudersPluginPage + std::to_string(i), pluginTabs[i].name, "Plugins" });
-
-    host.drawPage = [&ctx](const std::string& page) { RenderMaraudersPage(ctx, page); };
     host.pick = [&ctx](Marauders::Pick pick) { return PickMaraudersUpscaler(ctx, (int) pick); };
     host.setEdges = [&state, config](bool calm)
     {
@@ -12320,9 +12235,19 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
     host.save = [config]() { config->SaveIni(); };
     host.close = [&ctx]() { CloseMenu(ctx.io); };
     host.wiki = []() { OpenWiki(); };
-
-    // Notices about updates and the settings file stay above everything
-    RenderMainMenuHeaderMessages(ctx);
+    host.reinit = []() { ReInitUpscaler(); };
+    host.fgChanged = [&state, config]()
+    {
+        if (config->FGEnabled.value_or_default())
+            state.fgChanged = true;
+    };
+    host.keyName = [](int key) { return Keybind::KeyNameFromVirtualKeyCode((USHORT) key); };
+    host.captureKey = [](bool on)
+    {
+        capturingKey = on;
+        lastKey = 0;
+    };
+    host.capturedKey = []() { return lastKey; };
 
     Marauders::Draw(host);
 }
@@ -12338,7 +12263,11 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
     auto& io = ctx.io;
 
     if (!_isVisible)
+    {
+        // Everything saves by itself; closing the menu saves what still waits
+        Marauders::Closed([config]() { config->SaveIni(); });
         return;
+    }
 
     // Overlays keep the regular look
     ModernTheme::Scope modernScope(modernTheme);
@@ -12377,37 +12306,26 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
     flags |= ImGuiWindowFlags_NoCollapse;
     flags |= ImGuiWindowFlags_AlwaysAutoResize;
 
-    // Fixed width, only the tab content scrolls. Keeps the menu from growing or shrinking when tabs change
-    // Height can be changed by the user with the resize grip and is stored unscaled in the config
+    // One size for every page, the pages scroll
     ImGuiWindowFlags mainFlags = ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse |
-                                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-
-    // Wider than OptiScaler's own, the Marauders menu has a list of pages beside the settings
-    const float menuWidth = std::min(980.0f * menuResScale, io.DisplaySize.x - 20.0f);
-    const float maxMenuHeight = io.DisplaySize.y - 20.0f;
-    const float minMenuHeight = std::min(300.0f * menuResScale, maxMenuHeight);
-    const float menuHeight =
-        std::clamp(config->MenuHeight.value_or(815.0f) * menuResScale, minMenuHeight, maxMenuHeight);
-
-    ImGui::SetNextWindowSize(ImVec2(menuWidth, menuHeight), ImGuiCond_Always);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(menuWidth, minMenuHeight), ImVec2(menuWidth, maxMenuHeight));
+                                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+                                 ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar;
 
     bool menuOpen = true;
 
-    // The logo and tabs of the Marauders menu stand where the title bar was
-    mainFlags |= ImGuiWindowFlags_NoTitleBar;
-    Marauders::PushLook(ctx.now, menuResScale);
+    Marauders::LoadFonts();
+    Marauders::PushLook(ctx.now, config->MenuScale.value_or(0.0f));
+    ImGui::SetNextWindowSize(Marauders::WindowSize(io.DisplaySize, config->MenuScale.value_or(0.0f)), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    const bool shown = ImGui::Begin("Marauders###OptiScalerMenu", NULL, mainFlags);
+    ImGui::PopStyleVar();
 
-    if (ImGui::Begin("Marauders###OptiScalerMenu", NULL, mainFlags))
+    if (shown)
     {
         RenderMarauders(ctx);
 
         auto winSize = ImGui::GetWindowSize();
         auto winPos = ImGui::GetWindowPos();
-
-        // Menu was resized by the user
-        if (std::abs(winSize.y - menuHeight) > 0.5f)
-            config->MenuHeight = std::round(winSize.y / menuResScale);
 
         if (lastPosition.x < -900.0f || (lastPosition.x >= winPos.x - 1.0f && lastPosition.y >= winPos.y - 1.0f &&
                                          lastPosition.x <= winPos.x + 1.0f && lastPosition.y <= winPos.y + 1.0f))

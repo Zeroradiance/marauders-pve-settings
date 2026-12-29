@@ -562,7 +562,10 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClInclude Include="menu\menu_common.h" />
     <ClInclude Include="menu\marauders\MaraudersMenu.h" />
     <ClInclude Include="menu\marauders\PveStore.h" />
-    <ClInclude Include="menu\marauders\PveRows.inl" />
+    <ClInclude Include="menu\marauders\MenuData.h" />
+    <ClInclude Include="menu\marauders\MenuFonts.h" />
+    <ClInclude Include="menu\marauders\MenuUi.h" />
+    <ClInclude Include="menu\marauders\Settings.inl" />
     <ClInclude Include="plugins\PluginApi.h" />
     <ClInclude Include="..\plugin_sdk\optiscaler_plugin.h" />
     <ClInclude Include="menu\menu_dx11.h" />
@@ -886,6 +889,7 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClCompile Include="menu\menu_common.cpp" />
     <ClCompile Include="plugins\PluginApi.cpp" />
     <ClCompile Include="menu\marauders\MaraudersMenu.cpp" />
+    <ClCompile Include="menu\marauders\MenuUi.cpp" />
     <ClCompile Include="menu\marauders\PveStore.cpp" />
     <ClCompile Include="menu\menu_dx_base.cpp" />
     <ClCompile Include="menu\menu_dx11.cpp" />

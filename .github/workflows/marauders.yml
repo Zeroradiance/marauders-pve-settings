@@ -38,6 +38,7 @@ jobs:
         Copy-Item LICENSE out\
         Copy-Item MARAUDERS.md out\
         Copy-Item -Recurse x64\Release\a\Licenses out\Licenses
+        Copy-Item OptiScaler\menu\marauders\OpenSans-OFL.txt out\Licenses\
 
     - uses: actions/upload-artifact@v7.0.0
       with:

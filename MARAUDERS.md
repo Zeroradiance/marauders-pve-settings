@@ -3,26 +3,34 @@
 A changed version of [OptiScaler](https://github.com/optiscaler/OptiScaler), for Marauders PvE. Changed from 2026-12-29
 on, starting from OptiScaler commit 6795f9b. Licence: GPL-3.0, the same as OptiScaler (`LICENSE`). No warranty.
 
-One menu on the menu key, with tabs for the picture, Marauders PvE's own settings, all of OptiScaler's settings, Debug
-and Credits, and a search over all of them. Upscaling and frame generation themselves are unchanged.
+One menu on the menu key, with tabs for the picture, the frame rate, the raid, the crew, the map, Debug and the menu
+itself. Each tab has an everyday page and named advanced pages, and a search finds any setting. Upscaling and frame
+generation themselves are unchanged.
 
 ## What was changed
 
 | Where | What |
 |---|---|
-| `OptiScaler/menu/marauders/` | New: the menu, the settings files of Marauders PvE, the list of its settings |
-| `OptiScaler/menu/menu_common.cpp`, `.h` | The main window draws our menu; OptiScaler's boxes became its pages |
+| `OptiScaler/menu/marauders/` | New: the menu, how it is drawn, its font, its settings and the files of Marauders PvE |
+| `OptiScaler/menu/menu_common.cpp`, `.h` | The main window draws our menu instead of OptiScaler's |
+| `OptiScaler/Config.cpp` | With XeFG set, the game starts borderless |
 | `OptiScaler/OptiScaler.vcxproj` | The new files |
 | `.github/workflows/marauders.yml` | New: builds this branch |
 
 ## Where the settings go
 
-OptiScaler's stay in `OptiScaler.ini`, written by Save Settings. Ours go straight into the files of the Marauders PvE
-folder, which is found through `Mods/PvEMod/dlls/pveproject.txt` beside the game. Without that folder our pages are dimmed.
+Everything saves by itself. OptiScaler's settings go into `OptiScaler.ini` a second after the last change and when the
+menu closes. Ours go straight into the files of the Marauders PvE folder, which is found through
+`Mods/PvEMod/dlls/pveproject.txt` beside the game. Without that folder our settings are dimmed.
 
 ## Not available yet
 
-These are shown, dimmed, with the reason: frame generation inputs of our own (FSR first, then DLSSG), the Debug tools
-that are still Lua, and crew orders.
+These are shown, dimmed, as "Not built yet": part of OptiScaler's less used settings, the Debug test tools, the crew
+list, hiring and crew orders. Tabs added by OptiScaler plugins and OptiScaler's own notices are not shown.
+
+## Font
+
+The menu's font is Open Sans Condensed, under the SIL Open Font License
+(`OptiScaler/menu/marauders/OpenSans-OFL.txt`, also in the `Licenses` folder of each build).
 
 No NVIDIA program files are in this repository's Marauders changes or in its builds.
