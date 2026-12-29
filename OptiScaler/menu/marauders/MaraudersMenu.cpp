@@ -1602,9 +1602,14 @@ static void DrawPicture(Canvas& canvas)
 
     if (direct)
     {
-        const auto at = Row_(canvas, { "own", "Upscaler", "Which built-in upscaler enlarges the picture" }, u(42));
-        if (const int own =
-                Choices(at, "own", { "Off", "FSR 2.3", "FSR 3.1", "FSR 4", "FSR 4 small", "XeSS" }, DirectIndex() + 1);
+        // DLSS is listed, never to be picked, so nobody wonders where it went
+        const auto at = Row_(canvas,
+                             { "own", "Upscaler",
+                               "Which built-in upscaler enlarges the picture. DLSS is not one: it is under OptiScaler, "
+                               "for NVIDIA RTX cards" },
+                             u(42));
+        if (const int own = Choices(at, "own", { "Off", "FSR 2.3", "FSR 3.1", "FSR 4", "FSR 4 small", "XeSS", "DLSS" },
+                                    DirectIndex() + 1, 1u << 6);
             own >= 0)
         {
             if (own == 0)
