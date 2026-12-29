@@ -32,24 +32,24 @@ static const Cfg inputs_9980[] = { Of<&Config::EnableFfxInputs>::cfg, Of<&Config
 
 static const Row row_0 = { "mode", "Drawn by", "", 'o', Keep::Upscaler, "mode", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", "off|dlss|fsr3|fsr31|fsr4|fsr4lite|fsr23|xess|watch", When::Now };
 static const Row row_1 = { "dlsspreset", "Our pick of NVIDIA's model", "", 'o', Keep::Upscaler, "dlss_preset", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "NVIDIA's choice|J|K|L|M", "default|j|k|l|m", When::Now };
-static const Row row_2 = { "Features:SHARPEN", "The game's Sharpen", "", 's', Keep::Tuning, "Features:SHARPEN", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", 0.0f, "", "", When::Now };
+static const Row row_2 = { "Features:SHARPEN", "Game sharpening", "", 's', Keep::Tuning, "Features:SHARPEN", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", 0.0f, "", "", When::Now };
 static const Row row_3 = { "modsharp", "Our mod's sharpening", "", 's', Keep::Upscaler, "sharpness", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
 static const Row row_4 = { "sharpener", "Our mod's method", "", 'o', Keep::Upscaler, "sharpener", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "RCAS|CAS", "rcas|cas", When::Now };
 static const Row row_5 = { "motionsharp", "Ours, where it moves", "", 's', Keep::Upscaler, "motion_sharpness", -1.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
 static const Row row_6 = { "preset", "Quality", "", 'o', Keep::Upscaler, "preset", 0.0f, 1.0f, 1.0f, 2.0f, "%.0f", "", 0.0f, "Native AA|Ultra quality|Quality|Balanced|Performance", "native|ultraquality|quality|balanced|performance", When::Now };
-static const Row row_7 = { "scale", "Size of your own", "", 's', Keep::Upscaler, "scale", 49.0f, 100.0f, 1.0f, 49.0f, "%.0f%%", "By quality", 49.0f, "", "", When::Now };
-static const Row row_8 = { "Features:RENDER_SCALE", "The game's render scale", "", 's', Keep::Tuning, "Features:RENDER_SCALE", 0.0f, 100.0f, 5.0f, 0.0f, "%.0f", "The game's", 0.0f, "", "", When::Now };
-static const Row row_9 = { "Features:TAAU", "The game's own upscaling (TAAU)", "", 'c', Keep::Tuning, "Features:TAAU", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
-static const Row row_10 = { "modbias", "Our texture softness", "", 's', Keep::Upscaler, "mip_bias", -3.0f, 3.0f, 0.1f, 0.0f, "%.1f", "The game's", 0.0f, "", "", When::Now };
-static const Row row_11 = { "modaniso", "Our sharp floors at a slant", "", 's', Keep::Upscaler, "anisotropy", 0.0f, 16.0f, 1.0f, 0.0f, "%.0fx", "The game's", 0.0f, "", "", When::Now };
-static const Row row_12 = { "Features:FOV", "Field of view", "", 's', Keep::Tuning, "Features:FOV", 0.0f, 120.0f, 1.0f, 0.0f, "%.0f", "The game's", 0.0f, "", "", When::Start };
+static const Row row_7 = { "scale", "Custom size", "", 's', Keep::Upscaler, "scale", 49.0f, 100.0f, 1.0f, 49.0f, "%.0f%%", "By quality", 49.0f, "", "", When::Now };
+static const Row row_8 = { "Features:RENDER_SCALE", "Game render scale", "", 's', Keep::Tuning, "Features:RENDER_SCALE", 0.0f, 100.0f, 5.0f, 0.0f, "%.0f", "Default", 0.0f, "", "", When::Now };
+static const Row row_9 = { "Features:TAAU", "Game upscaling (TAAU)", "", 'c', Keep::Tuning, "Features:TAAU", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
+static const Row row_10 = { "modbias", "Our texture softness", "", 's', Keep::Upscaler, "mip_bias", -3.0f, 3.0f, 0.1f, 0.0f, "%.1f", "Default", 0.0f, "", "", When::Now };
+static const Row row_11 = { "modaniso", "Our sharp floors at a slant", "", 's', Keep::Upscaler, "anisotropy", 0.0f, 16.0f, 1.0f, 0.0f, "%.0fx", "Default", 0.0f, "", "", When::Now };
+static const Row row_12 = { "Features:FOV", "Field of view", "", 's', Keep::Tuning, "Features:FOV", 0.0f, 120.0f, 1.0f, 0.0f, "%.0f", "Default", 0.0f, "", "", When::Start };
 static const Row row_13 = { "Features:ADS_ZOOM", "Aim zoom", "", 's', Keep::Tuning, "Features:ADS_ZOOM", 0.0f, 1.0f, 0.05f, 1.0f, "%.2f", "", 0.0f, "", "", When::Start };
 static const Row row_14 = { "Features:MOTION_BLUR", "Motion blur", "", 'c', Keep::Tuning, "Features:MOTION_BLUR", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
 static const Row row_15 = { "Features:FP_MASK", "First-person mask", "", 'c', Keep::Tuning, "Features:FP_MASK", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Start };
 static const Row row_16 = { "Features:UNLIMITED_FPS", "No frame limit", "", 'c', Keep::Tuning, "Features:UNLIMITED_FPS", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "", "", When::Now };
 static const Row row_17 = { "directx", "DirectX", "", 'o', Keep::File, "config/directx.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "11|12", "11|12", When::Start };
-static const Row row_18 = { "length", "Raid length", "", 'o', Keep::File, "config/raid_length.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "The game's own (25 min)|15 min|30 min|45 min|60 min|90 min|120 min|No limit", "default|15|30|45|60|90|120|none", When::Raid };
-static const Row row_19 = { "gate", "Space gate arrives", "", 'o', Keep::File, "config/gate_time.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "The game's own (5 min in)|At once|5 min in|10 min in|15 min in", "default|instant|5|10|15", When::Raid };
+static const Row row_18 = { "length", "Raid length", "", 'o', Keep::File, "config/raid_length.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Default (25 min)|15 min|30 min|45 min|60 min|90 min|120 min|No limit", "default|15|30|45|60|90|120|none", When::Raid };
+static const Row row_19 = { "gate", "Space gate arrives", "", 'o', Keep::File, "config/gate_time.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Default (5 min in)|At once|5 min in|10 min in|15 min in", "default|instant|5|10|15", When::Raid };
 static const Row row_20 = { "condition", "Raid conditions", "", 'o', Keep::File, "config/raid_condition.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Normal|Baron hunt|Hunted|Busy sky|Capital ships|Baron's last stand|Minefield|Lockdown|Prison riot|Wandering squads|Scavenger's luck", "Normal|Baron hunt|Hunted|Busy sky|Capital ships|Baron's last stand|Minefield|Lockdown|Prison riot|Wandering squads|Scavenger's luck", When::Start };
 static const Row row_21 = { "female", "Women among enemies and crew", "", 's', Keep::File, "config/female_share.txt", 0.0f, 100.0f, 5.0f, 35.0f, "%.0f%%", "", 0.0f, "", "", When::Now };
 static const Row row_22 = { "Features:RIVAL_CREWS", "Rival crews in space", "", 'c', Keep::Tuning, "Features:RIVAL_CREWS", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Start };
@@ -338,7 +338,7 @@ static const Row row_304 = { "Features:FRAME_LOG", "Frame times in the log", "",
 static const Row row_305 = { "Features:DEBUG_MENU", "F9 opens this page", "", 'c', Keep::Tuning, "Features:DEBUG_MENU", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Start };
 
 static const Item items_upscaler_0[] = {
-    { "mode", 'o', "Drawn by", "OptiScaler is the usual one. The others are built into our mod and skip OptiScaler", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", nullptr, &row_0, nullptr, nullptr, 0, false },
+    { "mode", 'o', "Drawn by", "OptiScaler is the default. The others are built into our mod and skip OptiScaler", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", nullptr, &row_0, nullptr, nullptr, 0, false },
     { "modenow", 'p', "In use now", "What is enlarging the picture now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_upscaler_1[] = {
@@ -464,7 +464,7 @@ static const Item items_sharp_5[] = {
     { "8357", 'b', "Reset OptiSharpen Values", "Puts the OptiSharpen settings back", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_sharp_6[] = {
-    { "Features:SHARPEN", 's', "The game's Sharpen", "0 = none (the game's). Counters the soft look of the game's anti-aliasing; 0.5-1 is a good range, higher can look grainy", "", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", "", 0.0f, "", nullptr, &row_2, nullptr, nullptr, 0, false },
+    { "Features:SHARPEN", 's', "Game sharpening", "0 = none (default). Counters the soft look of the game's anti-aliasing; 0.5-1 is a good range, higher can look grainy", "", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", "", 0.0f, "", nullptr, &row_2, nullptr, nullptr, 0, false },
     { "modsharp", 's', "Our mod's sharpening", "Runs after any upscaler", "n:dx11", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_3, nullptr, nullptr, 0, false },
     { "sharpener", 'm', "Our mod's method", "RCAS is the one FSR uses. CAS is AMD's older one", "n:dx11", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "RCAS|CAS", nullptr, &row_4, nullptr, nullptr, 0, false },
     { "motionsharp", 's', "Ours, where it moves", "Below 0 = softer in motion", "n:dx11", -1.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_5, nullptr, nullptr, 0, false },
@@ -503,9 +503,9 @@ static const Item items_size_2[] = {
 };
 static const Item items_size_3[] = {
     { "preset", 'o', "Quality", "The same as Quality under Everyday", "", 0.0f, 1.0f, 1.0f, 2.0f, "%.0f", "", "", 0.0f, "Native AA|Ultra quality|Quality|Balanced|Performance", nullptr, &row_6, nullptr, nullptr, 0, false },
-    { "scale", 's', "Size of your own", "In place of Quality. DLSS takes only 50, 58, 67 and 100", "", 49.0f, 100.0f, 1.0f, 49.0f, "%.0f%%", "", "By quality", 49.0f, "", nullptr, &row_7, nullptr, nullptr, 0, false },
-    { "Features:RENDER_SCALE", 's', "The game's render scale", "0 = the game's own resolution scale (its Settings slider). 50-100 renders at that % and upscales (with TAAU on); it then overrides the game's slider until you restart the game", "", 0.0f, 100.0f, 5.0f, 0.0f, "%.0f", "", "The game's", 0.0f, "", nullptr, &row_8, nullptr, nullptr, 0, false },
-    { "Features:TAAU", 'c', "The game's own upscaling (TAAU)", "Off = the game's. Below 100 % resolution scale the image is upsampled inside the anti-aliasing (temporal upsampling): sharper and without speckles. No change at 100 %", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_9, nullptr, nullptr, 0, false },
+    { "scale", 's', "Custom size", "In place of Quality. DLSS takes only 50, 58, 67 and 100", "", 49.0f, 100.0f, 1.0f, 49.0f, "%.0f%%", "", "By quality", 49.0f, "", nullptr, &row_7, nullptr, nullptr, 0, false },
+    { "Features:RENDER_SCALE", 's', "Game render scale", "0 = default resolution scale (its Settings slider). 50-100 renders at that % and upscales (with TAAU on); it then overrides the game's slider until you restart the game", "", 0.0f, 100.0f, 5.0f, 0.0f, "%.0f", "", "Default", 0.0f, "", nullptr, &row_8, nullptr, nullptr, 0, false },
+    { "Features:TAAU", 'c', "Game upscaling (TAAU)", "Off = default. Below 100 % resolution scale the image is upsampled inside the anti-aliasing (temporal upsampling): sharper and without speckles. No change at 100 %", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_9, nullptr, nullptr, 0, false },
 };
 static const Card cards_size[] = {
     { "Upscale ratio override", "", "", items_size_0, (int) std::size(items_size_0) },
@@ -516,7 +516,7 @@ static const Card cards_size[] = {
 static const Item items_textures_0[] = {
     { "10275", 's', "Mipmap Bias", "Below 0 = sharper, busier textures. Above 0 = softer, calmer", "", -15.0f, 15.0f, 0.015f, 0.0f, "%.6f", "", "Off", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasOverride>::cfg, 0, false },
     { "10328", 'b', "Set", "Uses the value set here", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "10341", 'b', "Reset", "Back to the game's own", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "10341", 'b', "Reset", "Back to default", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "10355", 'b', "Calculate Mipmap Bias", "Opens the calculator below", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "10287", 'c', "MB Fixed Override", "The same value for every texture", "n:mip", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasFixedOverride>::cfg, 0, false },
     { "10303", 'c', "MB Scale Override", "Multiplies the game's value instead of adding to it", "n:mip", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasScaleOverride>::cfg, 0, false },
@@ -539,8 +539,8 @@ static const Item items_textures_2[] = {
     { "10449", 'c', "Skip Point Filters", "Leaves pixel-exact textures alone", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::AnisotropySkipPointFilter>::cfg, 0, false },
 };
 static const Item items_textures_3[] = {
-    { "modbias", 's', "Our texture softness", "Above 0 = softer and calmer, below 0 = sharper and busier", "", -3.0f, 3.0f, 0.1f, 0.0f, "%.1f", "", "The game's", 0.0f, "", nullptr, &row_10, nullptr, nullptr, 0, false },
-    { "modaniso", 's', "Our sharp floors at a slant", "Up to 16x", "", 0.0f, 16.0f, 1.0f, 0.0f, "%.0fx", "", "The game's", 0.0f, "", nullptr, &row_11, nullptr, nullptr, 0, false },
+    { "modbias", 's', "Our texture softness", "Above 0 = softer and calmer, below 0 = sharper and busier", "", -3.0f, 3.0f, 0.1f, 0.0f, "%.1f", "", "Default", 0.0f, "", nullptr, &row_10, nullptr, nullptr, 0, false },
+    { "modaniso", 's', "Our sharp floors at a slant", "Up to 16x", "", 0.0f, 16.0f, 1.0f, 0.0f, "%.0fx", "", "Default", 0.0f, "", nullptr, &row_11, nullptr, nullptr, 0, false },
 };
 static const Card cards_textures[] = {
     { "Mipmap bias", "", "", items_textures_0, (int) std::size(items_textures_0) },
@@ -549,8 +549,8 @@ static const Card cards_textures[] = {
     { "Our mod's own", "", "", items_textures_3, (int) std::size(items_textures_3) },
 };
 static const Item items_view_0[] = {
-    { "Features:FOV", 's', "Field of view", "0 = the game's own. 70-120 widens or narrows the view (values under 70 count as 70). Untested", "", 0.0f, 120.0f, 1.0f, 0.0f, "%.0f", "deg", "The game's", 0.0f, "", nullptr, &row_12, nullptr, nullptr, 's', false },
-    { "Features:ADS_ZOOM", 's', "Aim zoom", "1 = the game's zoom when aiming, 0 = no FOV change when aiming, between = less zoom. Untested", "", 0.0f, 1.0f, 0.05f, 1.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_13, nullptr, nullptr, 's', false },
+    { "Features:FOV", 's', "Field of view", "0 = default. 70-120 widens or narrows the view (values under 70 count as 70). Untested", "", 0.0f, 120.0f, 1.0f, 0.0f, "%.0f", "deg", "Default", 0.0f, "", nullptr, &row_12, nullptr, nullptr, 's', false },
+    { "Features:ADS_ZOOM", 's', "Aim zoom", "1 = default zoom when aiming, 0 = no FOV change when aiming, between = less zoom. Untested", "", 0.0f, 1.0f, 0.05f, 1.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_13, nullptr, nullptr, 's', false },
     { "Features:MOTION_BLUR", 'c', "Motion blur", "Smears the picture as you turn", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_14, nullptr, nullptr, 0, false },
     { "Features:FP_MASK", 'c', "First-person mask", "On = the game's. Off = hidden. The mask and goggles frame you see in raids; hide it for VR (UEVR), where it sits in front of your eyes", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_15, nullptr, nullptr, 's', false },
 };
@@ -661,7 +661,7 @@ static const Card cards_barriers[] = {
 };
 static const Item items_rate_0[] = {
     { "Features:UNLIMITED_FPS", 'c', "No frame limit", "Takes off the game's cap (144 at most) and its smoothing, which holds you near 120", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_16, nullptr, nullptr, 0, false },
-    { "smoothing", 'c', "Frame rate smoothing", "The game's own, holds you near 120", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 's', false },
+    { "smoothing", 'c', "Frame rate smoothing", "Default, holds you near 120", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 's', false },
     { "directx", 'm', "DirectX", "12 is experimental", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "11|12", nullptr, &row_17, nullptr, nullptr, 's', false },
 };
 static const Item items_rate_1[] = {
@@ -676,17 +676,17 @@ static const Item items_rate_2[] = {
     { "7828", 'b', "Set as FPS Limit", "Uses that number as the limit", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_rate_3[] = {
-    { "10023", 'o', "V-Sync Through", "Which part handles V-Sync on Linux. Vulkan is the usual one", "n:linux", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "DXGI|Vulkan", values_7, nullptr, nullptr, &Of<&Config::VsyncThroughVulkan>::cfg, 0, false },
+    { "10023", 'o', "V-Sync Through", "Which part handles V-Sync on Linux. Vulkan is the default", "n:linux", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "DXGI|Vulkan", values_7, nullptr, nullptr, &Of<&Config::VsyncThroughVulkan>::cfg, 0, false },
     { "10060", 'c', "Override Vsync", "Use the V-Sync chosen here, not the game's", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::OverrideVsync>::cfg, 's', false },
     { "10075", 'c', "V-Sync On", "No tearing, a little more delay", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::ForceVsync>::cfg, 0, false },
     { "10090", 'c', "V-Sync Off", "Least delay, may tear", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::ForceVsync>::cfg, 0, false },
     { "10121", 'o', "Sync Int.", "Shows each frame for this many screen refreshes", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "0|1|2|3", values_15, nullptr, nullptr, &Of<&Config::VsyncInterval>::cfg, 0, false },
     { "10162", 'b', "Reset", "Back to the game's V-Sync", "n:dxgi", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "10192", 'o', "Present Mode", "How frames are handed to the screen. Immediate: least delay. FIFO: no tearing. Mailbox: between them", "n:vkpresent", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Game's|Immediate|Mailbox|FIFO|FIFO Relaxed|FIFO Latest Ready", values_16, nullptr, nullptr, &Of<&Config::VulkanPresentMode>::cfg, 0, false },
-    { "10251", 'p', "Game's present mode", "What the game asked for", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "10192", 'o', "Present Mode", "How frames are handed to the screen. Immediate: least delay. FIFO: no tearing. Mailbox: between them", "n:vkpresent", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Default|Immediate|Mailbox|FIFO|FIFO Relaxed|FIFO Latest Ready", values_16, nullptr, nullptr, &Of<&Config::VulkanPresentMode>::cfg, 0, false },
+    { "10251", 'p', "Present mode asked for", "What the game asked for", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_rate[] = {
-    { "The game's own", "", "", items_rate_0, (int) std::size(items_rate_0) },
+    { "Game settings", "", "", items_rate_0, (int) std::size(items_rate_0) },
     { "Frame rate", "", "", items_rate_1, (int) std::size(items_rate_1) },
     { "VRR frame cap calculator", "", "", items_rate_2, (int) std::size(items_rate_2) },
     { "V-Sync", "", "", items_rate_3, (int) std::size(items_rate_3) },
@@ -986,7 +986,7 @@ static const Item items_look_1[] = {
 };
 static const Item items_look_2[] = {
     { "9709", 'o', "Font", "The letters it uses", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Menu font|Bahnschrift|Consolas|Segoe UI", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "9730", 't', "Custom Font File", "A font file of your own", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "9730", 't', "Custom Font File", "A custom font file", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "9759", 's', "Font Size", "Size of the letters", "", 7.0f, 48.0f, 1.0f, 18.0f, "%.0f px", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FpsOverlayFontSize>::cfg, 0, false },
     { "9772", 's', "Letter Spacing", "Space between letters", "", -2.0f, 8.0f, 0.1f, 0.0f, "%.1f px", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FpsOverlayLetterSpacing>::cfg, 0, false },
     { "9779", 's', "Label Size", "Size of the names", "", 0.5f, 2.0f, 0.01f, 1.0f, "%.2fx", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FpsOverlayLabelScale>::cfg, 0, false },
@@ -1016,8 +1016,8 @@ static const Card cards_look[] = {
     { "Share settings", "", "", items_look_4, (int) std::size(items_look_4) },
 };
 static const Item items_rules_0[] = {
-    { "length", 'o', "Raid length", "How long the next raid lasts", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "The game's own (25 min)|15 min|30 min|45 min|60 min|90 min|120 min|No limit", nullptr, &row_18, nullptr, nullptr, 'r', false },
-    { "gate", 'o', "Space gate arrives", "When the way out opens", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "The game's own (5 min in)|At once|5 min in|10 min in|15 min in", nullptr, &row_19, nullptr, nullptr, 'r', false },
+    { "length", 'o', "Raid length", "How long the next raid lasts", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Default (25 min)|15 min|30 min|45 min|60 min|90 min|120 min|No limit", nullptr, &row_18, nullptr, nullptr, 'r', false },
+    { "gate", 'o', "Space gate arrives", "When the way out opens", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Default (5 min in)|At once|5 min in|10 min in|15 min in", nullptr, &row_19, nullptr, nullptr, 'r', false },
     { "condition", 'o', "Raid conditions", "Changes some of the settings here for one raid; yours come back after it", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Normal|Baron hunt|Hunted|Busy sky|Capital ships|Baron's last stand|Minefield|Lockdown|Prison riot|Wandering squads|Scavenger's luck", nullptr, &row_20, nullptr, nullptr, 's', false },
     { "female", 's', "Women among enemies and crew", "People made from now on", "", 0.0f, 100.0f, 5.0f, 35.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_21, nullptr, nullptr, 0, false },
 };
@@ -1054,7 +1054,7 @@ static const Item items_many_2[] = {
     { "Spawns:ROUT_FIRE_RANGE", 's', "Running guards fight back this close", "Closer than this they turn and shoot", "", 0.0f, 3000.0f, 100.0f, 600.0f, "%.0f", "m", "", 0.0f, "", nullptr, &row_46, nullptr, nullptr, 's', false },
 };
 static const Item items_many_3[] = {
-    { "Spawns:CAPITAL_LOCATION", 's', "Downed Capital Ship location odds", "1 = the game's own (about 3 raids in 10 on the Penal map, 1 in 5 on the Asteroid map). 3 = about half to two thirds, 20 = nearly every raid, 0 = never. Higher also means fewer decorations, minefields and Mini Mines there.", "", 0.0f, 50.0f, 0.5f, 1.0f, "%.1f", "", "", 0.0f, "", nullptr, &row_47, nullptr, nullptr, 's', false },
+    { "Spawns:CAPITAL_LOCATION", 's', "Downed Capital Ship location odds", "1 = default (about 3 raids in 10 on the Penal map, 1 in 5 on the Asteroid map). 3 = about half to two thirds, 20 = nearly every raid, 0 = never. Higher also means fewer decorations, minefields and Mini Mines there.", "", 0.0f, 50.0f, 0.5f, 1.0f, "%.1f", "", "", 0.0f, "", nullptr, &row_47, nullptr, nullptr, 's', false },
 };
 static const Card cards_many[] = {
     { "Rival crews", "", "", items_many_0, (int) std::size(items_many_0) },
@@ -1063,7 +1063,7 @@ static const Card cards_many[] = {
     { "Places", "", "", items_many_3, (int) std::size(items_many_3) },
 };
 static const Item items_loot_0[] = {
-    { "Loot:FLOOR_LOOT", 's', "Floor loot", "1 = the game's own odds. Lower = spawners skipped; higher = empty spawners roll again.", "", 0.0f, 3.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_48, nullptr, nullptr, 's', false },
+    { "Loot:FLOOR_LOOT", 's', "Floor loot", "1 = default odds. Lower = spawners skipped; higher = empty spawners roll again.", "", 0.0f, 3.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_48, nullptr, nullptr, 's', false },
     { "Loot:BODY_LOOT", 's', "Loot on bodies", "1 = normal. Scales the meds and items in a guard's or rival's bag (not their ammo) and the chance of a pocket item. Takes effect for bodies rolled after the change", "", 0.0f, 3.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_49, nullptr, nullptr, 's', false },
 };
 static const Item items_loot_1[] = {
@@ -1075,7 +1075,7 @@ static const Item items_loot_1[] = {
 };
 static const Item items_loot_2[] = {
     { "Features:VENDOR_STOCK", 'c', "Traders sell more gear", "Most guns, armour, helmets and bags, unlocked by faction level (boss gear stays loot). Turning it off needs a restart", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_55, nullptr, nullptr, 's', false },
-    { "Features:VENDOR_PRICE", 's', "Trader prices", "100 = the game's prices. Higher makes buying a pricier route than looting; your faction discount still applies", "", 50.0f, 400.0f, 25.0f, 100.0f, "%.0f", "%", "", 0.0f, "", nullptr, &row_56, nullptr, nullptr, 's', false },
+    { "Features:VENDOR_PRICE", 's', "Trader prices", "100 = default prices. Higher makes buying a pricier route than looting; your faction discount still applies", "", 50.0f, 400.0f, 25.0f, 100.0f, "%.0f", "%", "", 0.0f, "", nullptr, &row_56, nullptr, nullptr, 's', false },
 };
 static const Card cards_loot[] = {
     { "Loot", "", "", items_loot_0, (int) std::size(items_loot_0) },
@@ -1306,7 +1306,7 @@ static const Card cards_guns[] = {
 };
 static const Item items_recoil_0[] = {
     { "Recoil:RECOIL_FIX", 'c', "Recoil settings on", "On = the rows here work. Off = the game's own recoil and nothing else", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_213, nullptr, nullptr, 's', false },
-    { "Recoil:RECOIL_MULT", 's', "Recoil, all guns", "1 = the game's own. 0.5 = half, 2 = double. Aimed shots (the climb and the sideways drift), and the hip when 'Shots at the hip kick the view' is on", "", 0.0f, 3.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_214, nullptr, nullptr, 's', false },
+    { "Recoil:RECOIL_MULT", 's', "Recoil, all guns", "1 = default. 0.5 = half, 2 = double. Aimed shots (the climb and the sideways drift), and the hip when 'Shots at the hip kick the view' is on", "", 0.0f, 3.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_214, nullptr, nullptr, 's', false },
     { "Recoil:RECOIL_ADS_MULT", 's', "Recoil while aiming down sights", "On top of the row above, aimed shots only (climb and sideways drift); hip fire is not changed", "", 0.0f, 2.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_215, nullptr, nullptr, 's', false },
     { "Recoil:ADS_VALUES", 'c', "Aimed shots use each gun's aim down sights value", "Off = the game's own aimed kick (the gun's hip number, VerticalRecoilADS is never read). On = VerticalRecoilADS (the Jackhammer kicks 0.3, not 2.0)", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_216, nullptr, nullptr, 's', false },
 };
@@ -1315,7 +1315,7 @@ static const Item items_recoil_1[] = {
     { "Recoil:HIP_SCALE", 's', "Hip recoil", "1 = the gun's own hip number. Only when the row above is on", "", 0.0f, 3.0f, 0.05f, 1.0f, "%.2f", "x", "", 0.0f, "", nullptr, &row_218, nullptr, nullptr, 's', false },
 };
 static const Item items_recoil_2[] = {
-    { "Recoil:MIN_SCALE", 's', "Least recoil for the fastest guns", "1 = fire rate makes no difference (the game's own). Lower = faster guns kick less, down to this share", "", 0.2f, 1.0f, 0.05f, 1.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_219, nullptr, nullptr, 's', false },
+    { "Recoil:MIN_SCALE", 's', "Least recoil for the fastest guns", "1 = fire rate makes no difference (default). Lower = faster guns kick less, down to this share", "", 0.2f, 1.0f, 0.05f, 1.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_219, nullptr, nullptr, 's', false },
     { "Recoil:REF_INTERVAL", 's', "Full recoil up to this fire rate", "0.12 = 500 RPM. Faster automatic guns kick less, by how much faster. Only matters when the next row is under 1", "", 0.06f, 0.2f, 0.005f, 0.12f, "%.3f", "s", "", 0.0f, "", nullptr, &row_220, nullptr, nullptr, 's', false },
 };
 static const Card cards_recoil[] = {
@@ -1327,7 +1327,7 @@ static const Item items_tools_0[] = {
     { "Features:DOOR_BURNING", 'c', "Blowtorch burns door locks", "The torch burns bolts and vault locks", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_221, nullptr, nullptr, 0, false },
     { "Features:TOOL_REFUND", 'c', "Blowtorch lasts three times longer", "Two thirds of each spent charge comes back", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_222, nullptr, nullptr, 0, false },
     { "Features:MINE_DEFUSE", 'c', "Mine defusing", "The defusing board, what a mine gives, and towing the nuclear one. A board already open is finished", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_223, nullptr, nullptr, 0, false },
-    { "Features:CLIMB_HEIGHT", 's', "Step height", "1 = the game's. Higher lets you walk up taller steps and ledges without jumping (not the vault). Untested", "", 1.0f, 2.0f, 0.1f, 1.0f, "%.1f", "", "", 0.0f, "", nullptr, &row_224, nullptr, nullptr, 's', false },
+    { "Features:CLIMB_HEIGHT", 's', "Step height", "1 = default. Higher lets you walk up taller steps and ledges without jumping (not the vault). Untested", "", 1.0f, 2.0f, 0.1f, 1.0f, "%.1f", "", "", 0.0f, "", nullptr, &row_224, nullptr, nullptr, 's', false },
 };
 static const Item items_tools_1[] = {
     { "Effects:BULLET_HOLES", 'c', "Bullet holes in walls and floors", "Concrete, metal, wood, glass and snow. Blood on a bot is the game's own", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_225, nullptr, nullptr, 's', false },
@@ -1336,7 +1336,7 @@ static const Item items_tools_1[] = {
     { "Effects:HOLE_SIZE", 's', "Bullet hole size (cm, half width)", "5 = a 10 cm hole", "", 2.0f, 12.0f, 0.5f, 5.0f, "%.1f", "", "", 0.0f, "", nullptr, &row_228, nullptr, nullptr, 's', false },
 };
 static const Item items_tools_2[] = {
-    { "Effects:IMPACT_VOICES", 's', "Impact sounds playing at once", "6 = a shotgun's pellet impacts no longer cut its boom. 0 = the game's own 20 (the boom clips from the second shot at a close wall)", "", 0.0f, 20.0f, 1.0f, 6.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_229, nullptr, nullptr, 's', false },
+    { "Effects:IMPACT_VOICES", 's', "Impact sounds playing at once", "6 = a shotgun's pellet impacts no longer cut its boom. 0 = default 20 (the boom clips from the second shot at a close wall)", "", 0.0f, 20.0f, 1.0f, 6.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_229, nullptr, nullptr, 's', false },
     { "Features:MG42_SOUND_FIX", 'c', "MG42: one shot sound per bullet", "Looped guns stop playing their burst sound on every bullet. Off until tested: please try it and tell us", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_230, nullptr, nullptr, 's', false },
 };
 static const Item items_tools_3[] = {
@@ -1351,7 +1351,7 @@ static const Card cards_tools[] = {
 };
 static const Item items_presets_0[] = {
     { "ai-Easy", 'b', "Easy", "Everyone reacts slowly and misses often", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_233, nullptr, nullptr, 0, false },
-    { "ai-Normal", 'b', "Normal", "The usual", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_233, nullptr, nullptr, 0, false },
+    { "ai-Normal", 'b', "Normal", "Default", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_233, nullptr, nullptr, 0, false },
     { "ai-Hard", 'b', "Hard", "Everyone is quicker and shoots better", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_233, nullptr, nullptr, 0, false },
     { "ai-Very Hard", 'b', "Very Hard", "They rarely miss", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_233, nullptr, nullptr, 0, false },
 };
@@ -1362,7 +1362,7 @@ static const Item items_presets_1[] = {
     { "mine-delete", 'b', "Delete", "Throws a saved set away", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_presets_2[] = {
-    { "resetall", 'b', "Put every PvE setting back", "Every raid, crew and map setting back to the usual", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_235, nullptr, nullptr, 0, false },
+    { "resetall", 'b', "Put every PvE setting back", "Every raid, crew and map setting back to default", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_235, nullptr, nullptr, 0, false },
 };
 static const Card cards_presets[] = {
     { "Difficulty", "", "", items_presets_0, (int) std::size(items_presets_0) },
@@ -1409,8 +1409,8 @@ static const Card cards_gunner[] = {
     { "Reach", "", "", items_gunner_2, (int) std::size(items_gunner_2) },
 };
 static const Item items_ship_0[] = {
-    { "Crews:RUSTBUCKET_SPEED", 's', "Top speed", "1 = the game's 1000 cm/s. Very fast ships outrun rival AI and ram hard", "", 0.5f, 3.0f, 0.05f, 1.25f, "%.2f", "x", "", 0.0f, "", nullptr, &row_254, nullptr, nullptr, 's', false },
-    { "Crews:RUSTBUCKET_ACCEL", 's', "Acceleration", "1 = the game's", "", 0.5f, 4.0f, 0.1f, 1.5f, "%.1f", "x", "", 0.0f, "", nullptr, &row_255, nullptr, nullptr, 's', false },
+    { "Crews:RUSTBUCKET_SPEED", 's', "Top speed", "1 = default 1000 cm/s. Very fast ships outrun rival AI and ram hard", "", 0.5f, 3.0f, 0.05f, 1.25f, "%.2f", "x", "", 0.0f, "", nullptr, &row_254, nullptr, nullptr, 's', false },
+    { "Crews:RUSTBUCKET_ACCEL", 's', "Acceleration", "1 = default", "", 0.5f, 4.0f, 0.1f, 1.5f, "%.1f", "x", "", 0.0f, "", nullptr, &row_255, nullptr, nullptr, 's', false },
 };
 static const Item items_ship_1[] = {
     { "Crews:BOOST_SPEED", 's', "Boost: top speed", "Hold Shift (Run) at the Rustbucket's helm", "", 1.0f, 4.0f, 0.1f, 1.8f, "%.1f", "x", "", 0.0f, "", nullptr, &row_256, nullptr, nullptr, 's', false },
@@ -1529,7 +1529,7 @@ static const Card cards_menu[] = {
     { "Theme and color", "", "", items_menu_2, (int) std::size(items_menu_2) },
 };
 static const Item items_custom_0[] = {
-    { "11081", 'c', "Show Custom tab", "Adds a page of your own under Advanced", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::CustomTabEnabled>::cfg, 0, false },
+    { "11081", 'c', "Show Custom tab", "Adds a custom page under Advanced", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::CustomTabEnabled>::cfg, 0, false },
     { "11146", 'b', "Reset Custom Tab", "Empties your page", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "11070", 'b', "Customise this tab", "Pick the boxes on it, below", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
@@ -1750,7 +1750,7 @@ static const Page kPages[] = {
     { "map", "words", "Words in a raid", "On your screen", "Lines and screens our mod adds. The game has none of these itself.", cards_words, (int) std::size(cards_words) },
     { "map", "lobby", "Lobby", "On your screen", "What our mod adds in the lobby.", cards_lobby, (int) std::size(cards_lobby) },
     { "menu", "menu", "Keys, colours", "Menu", "The keys, and the look OptiScaler uses for its messages and frame rate display.", cards_menu, (int) std::size(cards_menu) },
-    { "menu", "custom", "A page of your own", "Menu", "Boxes you use often, together on one page.", cards_custom, (int) std::size(cards_custom) },
+    { "menu", "custom", "Custom page", "Menu", "Boxes you use often, together on one page.", cards_custom, (int) std::size(cards_custom) },
     { "menu", "status", "Status and log", "OptiScaler", "What OptiScaler found and what it is doing.", cards_status, (int) std::size(cards_status) },
 };
 

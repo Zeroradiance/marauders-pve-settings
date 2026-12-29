@@ -1114,7 +1114,7 @@ static void SetEdges(int index)
         return;
     host->setEdges(index == 1);
     Changed();
-    Wait("Stairs and thin edges", before == 1 ? "Calmer" : "The game's", index == 1 ? "Calmer" : "The game's",
+    Wait("Stairs and thin edges", before == 1 ? "Calmer" : "Default", index == 1 ? "Calmer" : "Default",
          [before]
          {
              host->setEdges(before == 1);
@@ -1269,10 +1269,10 @@ static void DrawPicture(Canvas& canvas)
     {
         RowSpec spec { "edges", "Stairs and thin edges",
                        Edges() >= 0 ? "Calmer shimmers less, with slightly softer textures"
-                                    : "Now something of your own, from the Textures page" };
+                                    : "Custom, set on the Textures page" };
         spec.tag = "Next start";
         const auto at = Row_(canvas, spec, u(42));
-        if (const int edges = Choices(at, "edges", { "The game's", "Calmer" }, Edges()); edges >= 0)
+        if (const int edges = Choices(at, "edges", { "Default", "Calmer" }, Edges()); edges >= 0)
             SetEdges(edges);
     }
 
@@ -1324,7 +1324,7 @@ static int Vsync()
 static void SetVsync(int mode)
 {
     auto config = Config::Instance();
-    static const char* names[] = { "The game's", "Off", "On" };
+    static const char* names[] = { "Default", "Off", "On" };
     const int before = Vsync();
     if (before == mode)
         return;
@@ -1379,12 +1379,12 @@ static void DrawRate(Canvas& canvas)
     {
         const int mode = LimitMode();
         RowSpec spec { "lim", "Frame limit",
-                       mode == 0   ? "The game's own holds you near 120"
+                       mode == 0   ? "Default holds you near 120"
                        : mode == 1 ? "As fast as this PC can"
                                    : "Holds the game here" };
         const float extra = mode == 2 ? u(34) : 0.0f;
         const auto at = Row_(canvas, spec, u(42), extra);
-        if (const int pressed = Choices(at, "lim", { "The game's", "None", "My own" }, mode, 0, !store.Found());
+        if (const int pressed = Choices(at, "lim", { "Default", "None", "Custom" }, mode, 0, !store.Found());
             pressed >= 0)
             SetLimit(pressed);
         if (mode == 2)
@@ -1408,7 +1408,7 @@ static void DrawRate(Canvas& canvas)
         if (!config->VsyncThroughVulkan.value_or_default() && vsync != 0)
             spec.tag = "Next start";
         const auto at = Row_(canvas, spec, u(42));
-        if (const int pressed = Choices(at, "vs", { "The game's", "Off", "On" }, vsync); pressed >= 0)
+        if (const int pressed = Choices(at, "vs", { "Default", "Off", "On" }, vsync); pressed >= 0)
             SetVsync(pressed);
     }
 
@@ -1524,7 +1524,7 @@ static void DrawRate(Canvas& canvas)
 }
 
 // RAID -----------------------------
-static const char* kLevelWords[] = { "Slow to react, poor shots", "The usual", "Quicker, better shots",
+static const char* kLevelWords[] = { "Slow to react, poor shots", "Default", "Quicker, better shots",
                                      "They rarely miss" };
 
 static void DrawRaid(Canvas& canvas)
@@ -1535,7 +1535,7 @@ static void DrawRaid(Canvas& canvas)
     Paragraph(canvas, "Difficulty", C().bone, 19);
     char text[96];
     if (level.own > 0)
-        snprintf(text, sizeof(text), "%s, with %d change%s of your own", kDifficulties[level.closest].name, level.own,
+        snprintf(text, sizeof(text), "%s, with %d custom change%s", kDifficulties[level.closest].name, level.own,
                  level.own == 1 ? "" : "s");
     else
         snprintf(text, sizeof(text), "How well everyone you meet fights");
@@ -1554,7 +1554,7 @@ static void DrawRaid(Canvas& canvas)
         names[i] = kDifficulties[i].name;
         subs[i] = kLevelWords[i];
     }
-    names[4] = "Your own";
+    names[4] = "Custom";
     subs[4] = changed;
     const int pressed = Ui::Tiles("difficulty", { canvas.x, canvas.y }, canvas.w, names, subs, 5,
                                   level.own > 0 ? 4 : level.closest, !store.Found());
@@ -2152,7 +2152,7 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         std::string shown = "Not built yet";
         bool built = true;
         if (id == "modenow")
-            shown = host->drawing ? host->upscalerName : "The game's own";
+            shown = host->drawing ? host->upscalerName : "Default";
         else if (id == "4096")
             shown = host->drawing ? host->shownAt : "Nothing is being enlarged";
         else if (id == "f9-rate" && item.row != nullptr)
@@ -3077,7 +3077,7 @@ static void DrawHelpLine(ImDrawList* draw, ImVec2 at, const Page& page)
             usual = Words(*item, item->row->usual) + " to " + Words(*item, item->row2->usual);
     }
     if (!usual.empty())
-        usual = "Usual: " + usual;
+        usual = usual.rfind("Default", 0) == 0 ? usual : "Default: " + usual;
     if (item->when != 0)
         usual += std::string(usual.empty() ? "" : ". ") +
                  (item->when == 'r' ? "Counts from the next raid" : "Counts from the next start");
@@ -3287,13 +3287,13 @@ static void DrawPopup()
         if (menu.popup == Popup::Difficulty)
         {
             title = std::string("Use ") + kDifficulties[menu.asked].name + "?";
-            words = "It sets how everyone fights. The settings you changed yourself go back to the usual first.";
+            words = "It sets how everyone fights. The settings you changed yourself go back to default first.";
             yes = std::string("Use ") + kDifficulties[menu.asked].name;
         }
         else if (menu.popup == Popup::ResetPage)
         {
             title = "Reset this page?";
-            words = "Every setting on it goes back to the usual.";
+            words = "Every setting on it goes back to default.";
             yes = "Reset it";
         }
         else
