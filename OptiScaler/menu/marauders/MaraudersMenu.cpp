@@ -2092,6 +2092,75 @@ static void KeyControl(const Item& item, ImVec2 at, float width, float height)
     ImGui::PopID();
 }
 
+// The map's keys, which our mod reads. Its own defaults are these too (mapfeed.rs)
+struct MapKeyRow
+{
+    const char* name; // In config/map_keys.txt
+    const char* label;
+    const char* under;
+    int usual;
+};
+
+static const MapKeyRow kMapKeys[] = {
+    { "size", "Mini Map or big map", "Backspace leaves an action without a key, Escape keeps it", 'L' },
+    { "hide", "Hide the map", "", 'N' },
+    { "next", "Next task", "", 'B' },
+    { "turn", "Turn the map", "", 'O' },
+    { "follow", "Follow me", "Brings the big map back to you", 'P' },
+    { "up", "Level up", "On the big map", VK_PRIOR },
+    { "down", "Level down", "On the big map", VK_NEXT },
+};
+
+static void DrawMapKey(Canvas& canvas, const MapKeyRow& row)
+{
+    static std::map<std::string, std::string> ids;
+    const char* id = ids.try_emplace(row.name, std::string("mk-") + row.name).first->second.c_str();
+    int key = store.MapKey(row.name, row.usual);
+    bool waiting = menu.keyWaiting == id;
+    if (waiting)
+    {
+        const int pressed = host->capturedKey();
+        if (pressed != 0 && pressed != VK_LBUTTON && pressed != VK_RBUTTON && pressed != VK_MBUTTON)
+        {
+            if (pressed != VK_ESCAPE)
+                store.SetMapKey(row.name, key = pressed == VK_BACK ? 0 : pressed);
+            StopWaitingForKey();
+            waiting = false;
+        }
+    }
+
+    // Two things on one key would both happen
+    std::string clash;
+    if (key != 0 && key == (int) ById("10476").cfg->get())
+        clash = "Also opens this menu";
+    for (const auto& other : kMapKeys)
+        if (key != 0 && clash.empty() && other.name != row.name && store.MapKey(other.name, other.usual) == key)
+            clash = std::string("Same key as ") + other.label;
+
+    RowSpec spec { id, row.label, row.under };
+    spec.why = clash.empty() ? nullptr : clash.c_str();
+    const auto at = Row_(canvas, spec, u(34));
+    const float height = u(34);
+    const float button = std::max(u(70), Ui::Measure("Change", 18).x + u(24));
+    const float cap = std::min(u(300), at.width) - button - u(6);
+    auto draw = ImGui::GetWindowDrawList();
+    Ui::Box(draw, at.at, { cap, height }, 0, waiting ? C().flare : C().dim);
+    const auto name = waiting ? std::string("Press a key") : key == 0 ? std::string("None") : host->keyName(key);
+    Ui::TextCentred(draw, at.at, { at.at.x + cap, at.at.y + height }, waiting ? C().flare : C().bone, name.c_str(), 18,
+                    Weight::SemiBold);
+    ImGui::PushID(id);
+    if (Ui::Button("key", { at.at.x + cap + u(6), at.at.y }, { button, height }, waiting ? "Cancel" : "Change", 18))
+    {
+        StopWaitingForKey();
+        if (!waiting)
+        {
+            menu.keyWaiting = id;
+            host->captureKey(true);
+        }
+    }
+    ImGui::PopID();
+}
+
 static void DrawMenuTab(Canvas& canvas)
 {
     static const std::tuple<const char*, const char*, const char*> keys[] = {
@@ -2104,6 +2173,9 @@ static void DrawMenuTab(Canvas& canvas)
         const auto at = Row_(canvas, { id, name, under }, u(42));
         KeyControl(ById(id), at.at, at.width, u(42));
     }
+
+    for (const auto& row : kMapKeys)
+        DrawMapKey(canvas, row);
 
     {
         auto config = Config::Instance();
@@ -3157,6 +3229,7 @@ static const std::vector<Entry>& Index()
     };
     static const Basic basic[] = {
         { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
+        { TabMenu, "mk-follow", "Map keys", "The keys for the map", "minimap follow level task turn hide" },
         { TabPicture, "with", "Upscale with", "OptiScaler or the built-in upscalers", "optiscaler builtin backend" },
         { TabPicture, "up", "Upscaler", "What enlarges the picture", "fsr dlss xess" },
         { TabPicture, "in", "Upscaler Input", "How our mod sends the picture to OptiScaler", "fsr dlss xess" },

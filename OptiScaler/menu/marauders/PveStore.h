@@ -75,6 +75,10 @@ class Store
     // An empty value takes the line out
     bool SetUpscaler(const std::vector<std::pair<std::string, std::string>>& values);
 
+    // The map's keys our mod reads, config/map_keys.txt, "name key" with 0 for none
+    int MapKey(const char* name, int usual);
+    bool SetMapKey(const char* name, int key);
+
     bool ApplyDifficulty(const Difficulty& difficulty);
     bool ResetAll();
 

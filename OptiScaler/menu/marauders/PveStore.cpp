@@ -17,6 +17,7 @@ namespace Marauders
 static constexpr const char* TuningFile = "config/ai_tuning.txt";
 static constexpr const char* UpscalerFile = "config/upscaler.txt";
 static constexpr const char* LayerFile = "config/map_layers.txt";
+static constexpr const char* MapKeyFile = "config/map_keys.txt";
 static constexpr double ReadEveryMs = 1000.0;
 
 static constexpr const char* SetFolder = "config/sets";
@@ -179,6 +180,24 @@ bool Store::Write(const std::string& file, const std::string& text)
 }
 
 // Changes the lines named and leaves every other line as it is. An empty value takes the line out.
+int Store::MapKey(const char* name, int usual)
+{
+    std::stringstream in(Text(MapKeyFile));
+    std::string line;
+    while (std::getline(in, line))
+    {
+        const auto at = line.find(' ');
+        if (at != std::string::npos && Trim(line.substr(0, at)) == name)
+            return std::atoi(line.c_str() + at + 1);
+    }
+    return usual;
+}
+
+bool Store::SetMapKey(const char* name, int key)
+{
+    return ChangeLines(MapKeyFile, ' ', { { name, std::to_string(key) } });
+}
+
 bool Store::ChangeLines(const std::string& file, char split, const Lines& values)
 {
     // Not from memory: the launcher or the game may have written since
