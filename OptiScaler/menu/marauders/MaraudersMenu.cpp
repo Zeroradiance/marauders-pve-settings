@@ -3431,6 +3431,7 @@ ImVec2 WindowSize(const ImVec2& screen, float userScale)
 }
 
 void LoadFonts() { Ui::LoadFonts(); }
+void ForgetFonts() { Ui::ForgetFonts(); }
 
 static constexpr int kColors = 21;
 static constexpr int kVars = 10;

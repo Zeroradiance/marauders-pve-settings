@@ -45,6 +45,7 @@ float u(float pixels); // Whole pixels of this screen
 ImU32 Fade(ImU32 color, float alpha);
 
 void LoadFonts();
+void ForgetFonts(); // Their context is gone
 ImFont* Font(Weight weight);
 float FontPx(float size); // The ImGui size of a CSS size
 

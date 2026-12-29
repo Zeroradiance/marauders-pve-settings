@@ -12605,6 +12605,7 @@ void MenuCommon::Shutdown()
     modernTheme = false;
     classicFont = nullptr;
     ModernTheme::ForgetFonts();
+    Marauders::ForgetFonts();
 
     // The font was in the destroyed context's atlas
     gOverlayFont = nullptr;

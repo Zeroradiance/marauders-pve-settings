@@ -55,6 +55,8 @@ struct Host
 
 // Loads the menu's own font. Between frames or before the first window of one.
 void LoadFonts();
+// The ImGui context that held them is gone
+void ForgetFonts();
 
 // Width and height of the window on a screen of this size
 ImVec2 WindowSize(const ImVec2& screen, float userScale);

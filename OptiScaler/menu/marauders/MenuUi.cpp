@@ -77,6 +77,12 @@ void LoadFonts()
     }
 }
 
+void ForgetFonts()
+{
+    for (auto& font : fonts)
+        font = nullptr;
+}
+
 ImFont* Font(Weight weight) { return fonts[(int) weight] != nullptr ? fonts[(int) weight] : ImGui::GetFont(); }
 float FontPx(float size) { return std::max(8.0f, std::floor(size * kLineFactor * scale + 0.5f)); }
 
