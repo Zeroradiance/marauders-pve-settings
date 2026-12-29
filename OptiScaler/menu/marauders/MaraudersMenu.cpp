@@ -393,8 +393,8 @@ static void SetDirect(int index) { store.SetUpscaler({ { "mode", kDirect[index] 
 // Without OptiScaler it never sees the upscaler at work, so it has nothing to say about it: our own choice is named
 static const char* DirectName()
 {
-    static const char* names[] = { "Our mod's FSR 2.3", "Our mod's FSR 3.1", "Our mod's FSR 4",
-                                   "Our mod's FSR 4 small model", "Our mod's XeSS" };
+    static const char* names[] = { "Built-in FSR 2.3", "Built-in FSR 3.1", "Built-in FSR 4",
+                                   "Built-in FSR 4 small model", "Built-in XeSS" };
     const int index = DirectIndex();
     return index < 0 ? "Our mod's upscaler" : names[index];
 }
@@ -1824,7 +1824,7 @@ static void DrawRate(Canvas& canvas)
                          (input == FGInput::DLSSG   ? "our mod hands over as DLSSG (FG Input)."
                           : input == FGInput::FSRFG ? "our mod hands over as FSR FG (FG Input)."
                           : input == FGInput::XeFG  ? "our mod hands over as XeFG (FG Input)."
-                                                    : "our upscaler draws (FG Input: Upscaler).");
+                                                    : "the upscaler draws (FG Input: Upscaler).");
                 note = whence.c_str();
             }
             else if (maker == 2)
@@ -1854,7 +1854,7 @@ static void DrawRate(Canvas& canvas)
         RowSpec spec { "hud", "HUDFix", "Set by itself from the frame generation input" };
         spec.dis = dis;
         spec.why = dis        ? "Needs frame generation"
-                   : upscaler ? "On: our upscaler input needs it"
+                   : upscaler ? "On: the Upscaler input needs it"
                               : "Off: this input already leaves out the HUD";
         const auto at = Row_(canvas, spec, u(42));
         Ui::Switch("hud", at.at, config->FGHUDFix.value_or_default() && !dis, true);

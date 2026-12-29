@@ -32,8 +32,8 @@ static const Cfg inputs_9980[] = { Of<&Config::EnableFfxInputs>::cfg, Of<&Config
 
 static const Row row_1 = { "dlsspreset", "Our pick of NVIDIA's model", "", 'o', Keep::Upscaler, "dlss_preset", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "NVIDIA's choice|J|K|L|M", "default|j|k|l|m", When::Now };
 static const Row row_2 = { "Features:SHARPEN", "Game sharpening", "", 's', Keep::Tuning, "Features:SHARPEN", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", 0.0f, "", "", When::Now };
-static const Row row_3 = { "modsharp", "Our mod's sharpening", "", 's', Keep::Upscaler, "sharpness", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
-static const Row row_4 = { "sharpener", "Our mod's method", "", 'o', Keep::Upscaler, "sharpener", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "RCAS|CAS", "rcas|cas", When::Now };
+static const Row row_3 = { "modsharp", "Built-in sharpening", "", 's', Keep::Upscaler, "sharpness", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
+static const Row row_4 = { "sharpener", "Built-in method", "", 'o', Keep::Upscaler, "sharpener", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "RCAS|CAS", "rcas|cas", When::Now };
 static const Row row_5 = { "motionsharp", "Ours, where it moves", "", 's', Keep::Upscaler, "motion_sharpness", -1.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
 static const Row row_6 = { "preset", "Quality", "", 'o', Keep::Upscaler, "preset", 0.0f, 1.0f, 1.0f, 2.0f, "%.0f", "", 0.0f, "Native AA|Ultra quality|Quality|Balanced|Performance", "native|ultraquality|quality|balanced|performance", When::Now };
 static const Row row_7 = { "scale", "Custom size", "", 's', Keep::Upscaler, "scale", 49.0f, 100.0f, 1.0f, 49.0f, "%.0f%%", "By quality", 49.0f, "", "", When::Now };
@@ -465,8 +465,8 @@ static const Item items_sharp_5[] = {
 };
 static const Item items_sharp_6[] = {
     { "Features:SHARPEN", 's', "Game sharpening", "0 = none (default). Counters the soft look of the game's anti-aliasing; 0.5-1 is a good range, higher can look grainy", "", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", "", 0.0f, "", nullptr, &row_2, nullptr, nullptr, 0, false },
-    { "modsharp", 's', "Our mod's sharpening", "Runs after any upscaler", "n:dx11", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_3, nullptr, nullptr, 0, false },
-    { "sharpener", 'm', "Our mod's method", "RCAS is the one FSR uses. CAS is AMD's older one", "n:dx11", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "RCAS|CAS", nullptr, &row_4, nullptr, nullptr, 0, false },
+    { "modsharp", 's', "Built-in sharpening", "Runs after any upscaler", "n:dx11", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_3, nullptr, nullptr, 0, false },
+    { "sharpener", 'm', "Built-in method", "RCAS is the one FSR uses. CAS is AMD's older one", "n:dx11", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "RCAS|CAS", nullptr, &row_4, nullptr, nullptr, 0, false },
     { "motionsharp", 's', "Ours, where it moves", "Below 0 = softer in motion", "n:dx11", -1.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", "", 0.0f, "", nullptr, &row_5, nullptr, nullptr, 0, false },
 };
 static const Card cards_sharp[] = {
@@ -544,7 +544,7 @@ static const Card cards_textures[] = {
     { "Mipmap bias", "", "", items_textures_0, (int) std::size(items_textures_0) },
     { "Mipmap calculator", "", "", items_textures_1, (int) std::size(items_textures_1) },
     { "Anisotropic filtering", "", "", items_textures_2, (int) std::size(items_textures_2) },
-    { "Our mod's own", "", "", items_textures_3, (int) std::size(items_textures_3) },
+    { "Built-in", "", "", items_textures_3, (int) std::size(items_textures_3) },
 };
 static const Item items_view_0[] = {
     { "Features:FOV", 's', "Field of view", "0 = default. 70-120 widens or narrows the view (values under 70 count as 70). Untested", "", 0.0f, 120.0f, 1.0f, 0.0f, "%.0f", "deg", "Default", 0.0f, "", nullptr, &row_12, nullptr, nullptr, 's', false },
@@ -700,7 +700,7 @@ static const Card cards_latency[] = {
     { "Low latency", "", "", items_latency_0, (int) std::size(items_latency_0) },
 };
 static const Item items_fg_0[] = {
-    { "xTheupscalersdataOptiFG", 'p', "Upscaler input", "From our upscaler. The HUD is in its picture, so HUDFix is on", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "xTheupscalersdataOptiFG", 'p', "Upscaler input", "From OptiScaler's upscaler. The HUD is in its picture, so HUDFix is on", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "xFSRframegenerationinput", 'p', "FSR FG input", "Our mod hands frames over as an FSR frame generation game would, without the HUD", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "xXeSSframegenerationinput", 'p', "XeFG input", "The same, as an XeSS frame generation game would. Not with XeFG as FG Output", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "xDLSSframegenerationinput", 'p', "DLSSG input", "The same, as a DLSS frame generation game would, through Streamline", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
