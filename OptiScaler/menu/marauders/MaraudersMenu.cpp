@@ -3274,7 +3274,7 @@ static bool DrawHeader(ImDrawList* draw, ImVec2 at)
         Ui::TextCentred(draw, { x, at.y }, { x + wide, at.y + height }, on || hit.hovered ? C().bone : C().dim,
                         kTabNames[i], 21, Weight::SemiBold);
         if (on)
-            draw->AddRectFilled({ x, at.y + height - u(4) }, { x + wide, at.y + height }, C().flare);
+            draw->AddRectFilled({ x, at.y + height - u(16) }, { x + wide, at.y + height - u(13) }, C().flare);
         if (hit.pressed)
         {
             menu.tab = i;
