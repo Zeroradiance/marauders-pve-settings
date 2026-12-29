@@ -237,8 +237,22 @@ static std::string Words(const Item& item, double value)
     return text;
 }
 
+// The upscaler input takes the finished picture, HUD and all, so it needs HUDFix. Every other input brings a picture
+// without the HUD, and HUDFix stays off.
+static void HudFollowsInput()
+{
+    auto config = Config::Instance();
+    const auto input = config->FGInput.value_or_default();
+    if (input == FGInput::NoFG)
+        return;
+    const bool need = input == FGInput::Upscaler;
+    if (config->FGHUDFix.value_or_default() != need)
+        config->FGHUDFix = need;
+}
+
 static void Changed()
 {
+    HudFollowsInput();
     menu.dirty = true;
     menu.changedAt = host != nullptr ? host->nowMs : 0.0;
 }
@@ -793,9 +807,6 @@ static void SetFrames(FGOutput output)
         // NVIDIA's own runs on its cards only; elsewhere the replacement OptiScaler comes with makes the frames
         if (output == FGOutput::DLSSG)
             config->FGNvngxReplacement = host->rtx ? FGNvngxReplacement::None : FGNvngxReplacement::Nukems;
-        // The HUD ghosts without it. Someone who turned it off keeps it off.
-        if (!config->FGHUDFix.has_value())
-            config->FGHUDFix = true;
     }
     HoldBorderless();
     Changed();
@@ -1582,16 +1593,14 @@ static void DrawRate(Canvas& canvas)
 
     {
         const bool dis = blocked || !FramesOn();
-        RowSpec spec { "hud", "HUDFix", "Without it the HUD ghosts as you turn" };
+        const bool upscaler = config->FGInput.value_or_default() == FGInput::Upscaler;
+        RowSpec spec { "hud", "HUDFix", "Set by itself from the frame generation input" };
         spec.dis = dis;
-        spec.why = dis ? "Needs frame generation" : maker == 2 ? "Held on while XeFG makes the frames" : nullptr;
+        spec.why = dis        ? "Needs frame generation"
+                   : upscaler ? "On: our upscaler input needs it"
+                              : "Off: this input already leaves out the HUD";
         const auto at = Row_(canvas, spec, u(42));
-        const bool on = config->FGHUDFix.value_or_default() && !dis;
-        if (Ui::Switch("hud", at.at, on, dis || maker == 2))
-        {
-            config->FGHUDFix = !on;
-            Changed();
-        }
+        Ui::Switch("hud", at.at, config->FGHUDFix.value_or_default() && !dis, true);
     }
 
     {
@@ -2839,7 +2848,7 @@ static const std::vector<Entry>& Index()
         { TabRate, "vs", "V-Sync", "", "vsync tearing" },
         { TabRate, "lat", "Low latency", "Less delay between your mouse and the screen", "reflex delay lag" },
         { TabRate, "fg", "Frame generation", "A made frame after each drawn one", "fsr xefg dlssg optifg" },
-        { TabRate, "hud", "HUDFix", "Without it the HUD ghosts as you turn", "hudfix ghost" },
+        { TabRate, "hud", "HUDFix", "Set by itself from the frame generation input", "hudfix ghost" },
         { TabRate, "dx", "DirectX", "", "11 12" },
         { TabRate, "fps", "FPS Overlay", "", "fps counter overlay" },
         { TabRaid, "dif", "Difficulty", "", "easy normal hard" },

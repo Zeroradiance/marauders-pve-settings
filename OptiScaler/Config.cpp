@@ -173,6 +173,10 @@ bool Config::Reload(std::filesystem::path iniPath)
         {
             FGDisableHUDFix.set_from_config(readBool("OptiFG", "DisableHUDFix"));
             FGHUDFix.set_from_config(readBool("OptiFG", "HUDFix"));
+            // Marauders: the upscaler input needs HUDFix; an input that brings its own HUD-less picture must not have
+            // it
+            if (FGInput.has_value() && FGInput.value_or_default() != FGInput::NoFG)
+                FGHUDFix = FGInput.value_or_default() == FGInput::Upscaler;
             FGHUDLimit.set_from_config(readInt("OptiFG", "HUDLimit"));
             FGHUDFixExtended.set_from_config(readBool("OptiFG", "HUDFixExtended"));
             FGHUDFixUITexture.set_from_config(readBool("OptiFG", "HUDFixUITexture"));
