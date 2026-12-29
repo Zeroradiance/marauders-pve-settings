@@ -76,8 +76,8 @@ enum Tab
     TabCount,
 };
 
-static constexpr const char* kTabNames[TabCount] = { "Picture",     "Frame rate", "Raid", "Crew",
-                                                     "Map and HUD", "Debug",      "Menu" };
+static constexpr const char* kTabNames[TabCount] = { "Picture",     "Frame rate", "Raid",  "Crew",
+                                                     "Map and HUD", "Debug",      "System" };
 static constexpr const char* kTabIds[TabCount] = { "picture", "rate", "raid", "crew", "map", "debug", "menu" };
 
 // A change that counts from the next game start
@@ -2898,7 +2898,7 @@ static const std::vector<Entry>& Index()
     };
     for (const auto& entry : basic)
         add(entry.label, kTabNames[entry.tab], entry.help, entry.more, entry.tab, 0, "", entry.row);
-    add("Credits and licence", "Menu, Credits", "", "gpl optiscaler source thanks", TabMenu, 2, "", "");
+    add("Credits and licence", "System, Credits", "", "gpl optiscaler source thanks", TabMenu, 2, "", "");
 
     // Read-outs last
     for (int readOuts = 0; readOuts < 2; readOuts++)

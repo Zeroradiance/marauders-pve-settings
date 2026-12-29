@@ -1744,8 +1744,8 @@ static const Page kPages[] = {
     { "map", "monitors", "Crew monitors", "On your screen", "The heart monitors under the small map.", cards_monitors, (int) std::size(cards_monitors) },
     { "map", "words", "Words in a raid", "On your screen", "Lines and screens our mod adds. The game has none of these itself.", cards_words, (int) std::size(cards_words) },
     { "map", "lobby", "Lobby", "On your screen", "What our mod adds in the lobby.", cards_lobby, (int) std::size(cards_lobby) },
-    { "menu", "menu", "Keys, colours", "Menu", "The keys, and the look OptiScaler uses for its messages and frame rate display.", cards_menu, (int) std::size(cards_menu) },
-    { "menu", "custom", "Custom page", "Menu", "OptiScaler's Custom tab: the boxes you pick are shown here.", cards_custom, (int) std::size(cards_custom) },
+    { "menu", "menu", "Keys, colours", "System", "The keys, and the look OptiScaler uses for its messages and frame rate display.", cards_menu, (int) std::size(cards_menu) },
+    { "menu", "custom", "Custom page", "System", "OptiScaler's Custom tab: the boxes you pick are shown here.", cards_custom, (int) std::size(cards_custom) },
     { "menu", "status", "Status and log", "OptiScaler", "What OptiScaler found and what it is doing.", cards_status, (int) std::size(cards_status) },
 };
 
