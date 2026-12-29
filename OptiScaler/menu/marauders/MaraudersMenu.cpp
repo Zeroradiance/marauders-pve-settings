@@ -1514,6 +1514,21 @@ static void DrawPicture(Canvas& canvas)
                   C().flare, 18);
     }
 
+    // Which of the two upscaling systems runs comes first: what follows shows that one's choices only
+    {
+        RowSpec spec { "with", "Upscale with",
+                       WithoutOptiScaler() ? "The upscalers built into this mod"
+                                           : "OptiScaler's upscalers. Built-in uses the ones that come with this mod" };
+        spec.dis = !found;
+        const auto at = Row_(canvas, spec, u(42));
+        const int now = off ? -1 : WithoutOptiScaler() ? 1 : 0;
+        if (const int with = Choices(at, "with", { "OptiScaler", "Built-in" }, now, 0, !found); with >= 0)
+        {
+            SetBackend(with == 1);
+            Changed();
+        }
+    }
+
     // Quality, the whole width
     const float top = canvas.y;
     canvas.y += u(10);
@@ -1546,9 +1561,7 @@ static void DrawPicture(Canvas& canvas)
     }
     names[4] = "Custom";
     float ratio = config->UpscaleRatioOverrideValue.value_or_default();
-    if (direct)
-        snprintf(sizes[4], sizeof(sizes[4]), "OptiScaler only");
-    else if (config->UpscaleRatioOverrideEnabled.value_or_default())
+    if (config->UpscaleRatioOverrideEnabled.value_or_default())
         snprintf(sizes[4], sizeof(sizes[4]), "%.0fx%.0f", display.x / ratio, display.y / ratio);
     else
         snprintf(sizes[4], sizeof(sizes[4]), "Any size");
@@ -1556,7 +1569,9 @@ static void DrawPicture(Canvas& canvas)
     if (off)
         chosen = -1;
 
-    const int pressed = Ui::Tiles("quality", { canvas.x, canvas.y }, canvas.w, names, subs, 5, chosen, !found);
+    // A size of one's own is OptiScaler's
+    const int pressed =
+        Ui::Tiles("quality", { canvas.x, canvas.y }, canvas.w, names, subs, direct ? 4 : 5, chosen, !found);
     canvas.y += u(74);
     if (pressed >= 0 && pressed < 4)
         PickQuality(pressed);
@@ -1585,63 +1600,72 @@ static void DrawPicture(Canvas& canvas)
     canvas.y += u(10);
     Hot(canvas, "q", top, canvas.y - top);
 
+    if (direct)
     {
-        RowSpec spec { "up", "OptiScaler Upscaler",
-                       host->rtx
-                           ? "Which of OptiScaler's upscalers enlarges the picture"
-                           : "Which of OptiScaler's upscalers enlarges the picture. DLSS needs an NVIDIA RTX card" };
-        if (host->nowMs < menu.refusedUntil)
-            spec.why = "This PC can't run that one";
-        else if (WithoutOptiScaler())
-            spec.why = "Not used without OptiScaler. Pick one to go back to it";
-        spec.dis = !found;
-        const auto at = Row_(canvas, spec, u(42));
-        int now = 0;
-        if (!off)
+        const auto at = Row_(canvas, { "own", "Upscaler", "Which built-in upscaler enlarges the picture" }, u(42));
+        if (const int own =
+                Choices(at, "own", { "Off", "FSR 2.3", "FSR 3.1", "FSR 4", "FSR 4 small", "XeSS" }, DirectIndex() + 1);
+            own >= 0)
         {
-            now = -1;
-            if (!WithoutOptiScaler())
+            if (own == 0)
+                store.SetUpscaler({ { "mode", "off" } });
+            else
+                SetDirect(own - 1);
+            Changed();
+        }
+    }
+    else
+    {
+        {
+            RowSpec spec {
+                "up", "Upscaler",
+                host->rtx ? "Which of OptiScaler's upscalers enlarges the picture"
+                          : "Which of OptiScaler's upscalers enlarges the picture. DLSS needs an NVIDIA RTX card"
+            };
+            if (host->nowMs < menu.refusedUntil)
+                spec.why = "This PC can't run that one";
+            spec.dis = !found;
+            const auto at = Row_(canvas, spec, u(42));
+            int now = 0;
+            if (!off)
                 now = host->picked == Pick::Fsr4   ? 1
                       : host->picked == Pick::Fsr3 ? 2
                       : host->picked == Pick::XeSS ? 3
                       : host->picked == Pick::DLSS ? 4
                                                    : -1;
+            if (const int up = Choices(at, "up", { "Off", "FSR 4", "FSR 3.1", "XeSS", "DLSS" }, now,
+                                       host->rtx ? 0u : 1u << 4, !found);
+                up >= 0)
+                PickUpscaler(up);
         }
-        if (const int up =
-                Choices(at, "up", { "Off", "FSR 4", "FSR 3.1", "XeSS", "DLSS" }, now, host->rtx ? 0u : 1u << 4, !found);
-            up >= 0)
-            PickUpscaler(up);
-    }
 
-    {
-        const bool without = WithoutOptiScaler();
-        RowSpec spec { "in", "Upscaler Input",
-                       "How our mod sends the picture to OptiScaler. It does not change which upscaler runs" };
-        spec.dis = !found || without;
-        if (without)
-            spec.why = "Not used without OptiScaler";
-        const auto at = Row_(canvas, spec, u(42));
-        if (const int in = Choices(at, "in", { "DLSS", "FSR", "XeSS" }, without ? -1 : FeedIndex(), 0, spec.dis);
-            in >= 0)
-            SetFeed(in);
-    }
-
-    {
-        ImGui::PushID("sharp");
-        const bool dis = off || direct;
-        RowSpec spec { "sharp", "Sharpness", "0 is none" };
-        spec.dis = dis;
-        spec.why = off ? "Needs an upscaler" : direct ? "Not used without OptiScaler" : nullptr;
-        const auto at = Row_(canvas, spec, u(28));
-        float sharpness = config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() : 0.0f;
-        if (BarWithValue("sharp", at.at, at.width, sharpness, 0.0f, 1.0f, 0.01f, dis,
-                         [](float v) { return Number(std::round(v * 100.0f), 1.0f) + "%"; }))
         {
-            config->OverrideSharpness = sharpness > 0.0f;
-            config->Sharpness = sharpness;
-            Changed();
+            RowSpec spec { "in", "Upscaler Input",
+                           "How our mod sends the picture to OptiScaler. It does not change which upscaler runs" };
+            spec.dis = !found;
+            const auto at = Row_(canvas, spec, u(42));
+            if (const int in = Choices(at, "in", { "DLSS", "FSR", "XeSS" }, FeedIndex(), 0, spec.dis); in >= 0)
+                SetFeed(in);
         }
-        ImGui::PopID();
+
+        {
+            ImGui::PushID("sharp");
+            const bool dis = off;
+            RowSpec spec { "sharp", "Sharpness", "0 is none" };
+            spec.dis = dis;
+            spec.why = off ? "Needs an upscaler" : nullptr;
+            const auto at = Row_(canvas, spec, u(28));
+            float sharpness =
+                config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() : 0.0f;
+            if (BarWithValue("sharp", at.at, at.width, sharpness, 0.0f, 1.0f, 0.01f, dis,
+                             [](float v) { return Number(std::round(v * 100.0f), 1.0f) + "%"; }))
+            {
+                config->OverrideSharpness = sharpness > 0.0f;
+                config->Sharpness = sharpness;
+                Changed();
+            }
+            ImGui::PopID();
+        }
     }
 
     {
@@ -3130,7 +3154,8 @@ static const std::vector<Entry>& Index()
     };
     static const Basic basic[] = {
         { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
-        { TabPicture, "up", "OptiScaler Upscaler", "What enlarges the picture", "fsr dlss xess" },
+        { TabPicture, "with", "Upscale with", "OptiScaler or the built-in upscalers", "optiscaler builtin backend" },
+        { TabPicture, "up", "Upscaler", "What enlarges the picture", "fsr dlss xess" },
         { TabPicture, "in", "Upscaler Input", "How our mod sends the picture to OptiScaler", "fsr dlss xess" },
         { TabPicture, "sharp", "Sharpness", "0 is none", "sharpen blurry" },
         { TabPicture, "edges", "Texture filtering", "Calmer shimmers less", "shimmer flicker mipmap" },
