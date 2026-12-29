@@ -2293,7 +2293,7 @@ static const char* NoInput(int index)
         std::error_code error;
         for (const auto file : { L"sl.interposer.dll", L"sl.common.dll", L"sl.pcl.dll" })
             if (!std::filesystem::exists(folder / file, error))
-                return "choose it in the launcher once, after Get them";
+                return "get NVIDIA's files in the launcher first";
     }
     return nullptr;
 }
