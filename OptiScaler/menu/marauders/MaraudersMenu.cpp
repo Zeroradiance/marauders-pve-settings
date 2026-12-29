@@ -3062,7 +3062,7 @@ static const char* const* ModeNames(int tab, int& count)
 {
     static const char* usual[] = { "Basic", "Advanced" };
     static const char* debug[] = { "Test tools", "Fault finding" };
-    static const char* own[] = { "This menu", "Advanced", "Credits" };
+    static const char* own[] = { "Keys and look", "Advanced", "Credits" };
     count = tab == TabMenu ? 3 : 2;
     return tab == TabDebug ? debug : tab == TabMenu ? own : usual;
 }
