@@ -2136,6 +2136,26 @@ struct Framed
 
 #include "CrewSets.inl"
 
+// Why an entry of "FG Input" can't be picked, in the order of its list; null when it can
+static const char* NoInput(int index)
+{
+    const auto out = Config::Instance()->FGOutput.value_or_default();
+    if (index == 3 || index == 5) // DLSSG via Nvngx, FSR 3.0 FG
+        return "our mod does not provide it";
+    if ((index == 2 && out == FGOutput::DLSSG) || (index == 6 && out == FGOutput::XeFG))
+        return "it can't also make the frames";
+    if (index == 2)
+    {
+        // NVIDIA's three, which the launcher copies beside our mod
+        const auto folder = Util::ExePath().parent_path() / L"Mods" / L"PvEMod" / L"dlls" / L"streamline";
+        std::error_code error;
+        for (const auto file : { L"sl.interposer.dll", L"sl.common.dll", L"sl.pcl.dll" })
+            if (!std::filesystem::exists(folder / file, error))
+                return "choose it in the launcher once, after Get them";
+    }
+    return nullptr;
+}
+
 static void Combo(const Item& item, ImVec2 at, float width, bool dis)
 {
     std::string held;
@@ -2166,7 +2186,9 @@ static void Combo(const Item& item, ImVec2 at, float width, bool dis)
         for (int i = 0; i < (int) parts.size(); i++)
         {
             ImGui::PushID(i);
-            if (ImGui::Selectable(parts[i], i == chosen) && i != chosen)
+            const char* why = strcmp(item.id, "5321") == 0 ? NoInput(i) : nullptr;
+            const auto label = why == nullptr ? std::string(parts[i]) : std::string(parts[i]) + " (" + why + ")";
+            if (ImGui::Selectable(label.c_str(), i == chosen, why ? ImGuiSelectableFlags_Disabled : 0) && i != chosen)
                 SetChoice(item, i);
             ImGui::PopID();
         }
