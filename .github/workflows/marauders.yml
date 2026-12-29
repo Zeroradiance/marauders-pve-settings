@@ -1,0 +1,46 @@
+# Builds the Marauders PvE menu. Unsigned; the finished program is on the run's page.
+name: Marauders menu
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "marauders-menu" ]
+    paths-ignore: [ "**.md" ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marauders-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        submodules: 'true'
+
+    - uses: microsoft/setup-msbuild@v3
+
+    - name: Build
+      run: msbuild /m /p:Configuration=Release . /verbosity:minimal
+
+    # Only what is built here, its settings and the licences
+    - name: Gather
+      shell: powershell
+      run: |
+        New-Item -ItemType Directory out | Out-Null
+        Copy-Item x64\Release\a\OptiScaler.dll out\
+        Copy-Item OptiScaler.ini out\
+        Copy-Item LICENSE out\
+        Copy-Item MARAUDERS.md out\
+        Copy-Item -Recurse x64\Release\a\Licenses out\Licenses
+
+    - uses: actions/upload-artifact@v7.0.0
+      with:
+        name: OptiScaler-marauders
+        path: out
+        if-no-files-found: error

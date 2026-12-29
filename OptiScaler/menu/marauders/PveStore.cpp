@@ -1,0 +1,368 @@
+// Marauders PvE menu, added to OptiScaler in 2026. GPL-3.0, like OptiScaler: see LICENSE.
+#include "pch.h"
+#include "PveStore.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+
+namespace Marauders
+{
+static constexpr const char* TuningFile = "config/ai_tuning.txt";
+static constexpr const char* UpscalerFile = "config/upscaler.txt";
+static constexpr const char* LayerFile = "config/map_layers.txt";
+static constexpr double ReadEveryMs = 1000.0;
+
+static std::string Trim(const std::string& text)
+{
+    const auto from = text.find_first_not_of(" \t\r\n");
+    if (from == std::string::npos)
+        return {};
+    return text.substr(from, text.find_last_not_of(" \t\r\n") - from + 1);
+}
+
+static std::string ReadAll(const std::filesystem::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return {};
+    return { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+}
+
+std::vector<std::string> Split(const char* text)
+{
+    std::vector<std::string> parts;
+    if (text == nullptr || *text == 0)
+        return parts;
+
+    std::stringstream in(text);
+    std::string part;
+    while (std::getline(in, part, '|'))
+        parts.push_back(part);
+    return parts;
+}
+
+// 0.35, 2 or 1500, without the zeros a float leaves behind
+static std::string Plain(float value)
+{
+    char text[48];
+    snprintf(text, sizeof(text), "%.4f", value);
+    std::string out = text;
+    out.erase(out.find_last_not_of('0') + 1);
+    if (!out.empty() && out.back() == '.')
+        out.pop_back();
+    return out == "-0" ? "0" : out;
+}
+
+static bool Same(float a, float b) { return std::abs(a - b) < 0.0005f; }
+
+bool Store::Find(const std::filesystem::path& gameFolder)
+{
+    std::error_code error;
+    const auto note = gameFolder / L"Mods" / L"PvEMod" / L"dlls" / L"pveproject.txt";
+    std::string first = ReadAll(note);
+    first = Trim(first.substr(0, first.find('\n')));
+    if (first.empty())
+        return false;
+
+    const std::filesystem::path root(std::u8string(first.begin(), first.end()));
+    if (!std::filesystem::is_directory(root / L"config", error))
+        return false;
+
+    _root = root;
+    _bridge = root / L"bridge";
+
+    // The second copy of the game on one PC has a bridge folder of its own
+    wchar_t own[MAX_PATH] {};
+    const DWORD length = GetEnvironmentVariableW(L"PVE_BRIDGE", own, MAX_PATH);
+    if (length > 0 && length < MAX_PATH)
+        _bridge = own;
+
+    return true;
+}
+
+void Store::Refresh(double nowMs)
+{
+    if (nowMs - _readAt < ReadEveryMs)
+        return;
+    _readAt = nowMs;
+    _texts.clear();
+    _parsed.clear();
+}
+
+std::filesystem::path Store::Path(const std::string& file) const
+{
+    if (file.starts_with("bridge/"))
+        return _bridge / file.substr(7);
+    return _root / file;
+}
+
+const std::string& Store::Text(const std::string& file)
+{
+    const auto known = _texts.find(file);
+    if (known != _texts.end())
+        return known->second;
+    return _texts[file] = Found() ? ReadAll(Path(file)) : std::string();
+}
+
+bool Store::Write(const std::string& file, const std::string& text)
+{
+    _trouble.clear();
+    if (!Found())
+    {
+        _trouble = "Our mod's folder was not found, so nothing was saved.";
+        return false;
+    }
+
+    // Whole or not at all: the mod reads these files at any moment
+    const auto path = Path(file);
+    auto part = path;
+    part += L".part";
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        out << text;
+        out.close();
+        if (!out)
+        {
+            _trouble = "Couldn't write " + file;
+            return false;
+        }
+    }
+    if (!MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+    {
+        std::error_code error;
+        std::filesystem::remove(part, error);
+        _trouble = "Couldn't write " + file;
+        return false;
+    }
+
+    _texts[file] = text;
+    _parsed.erase(file);
+    return true;
+}
+
+// Changes the lines named and leaves every other line as it is. An empty value takes the line out.
+bool Store::ChangeLines(const std::string& file, char split, const Lines& values)
+{
+    // Not from memory: the launcher or the game may have written since
+    std::stringstream in(Found() ? ReadAll(Path(file)) : std::string());
+    std::string out, line;
+    while (std::getline(in, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        const auto at = line.find(split);
+        if (at == std::string::npos || !values.contains(Trim(line.substr(0, at))))
+            out += line + "\n";
+    }
+    for (const auto& [key, value] : values)
+    {
+        if (!value.empty())
+            out += key + split + value + "\n";
+    }
+    return Write(file, out);
+}
+
+static const char* FileOf(const Row& row)
+{
+    switch (row.keep)
+    {
+    case Keep::Tuning:
+        return TuningFile;
+    case Keep::Upscaler:
+        return UpscalerFile;
+    case Keep::Layer:
+        return LayerFile;
+    default:
+        return row.key;
+    }
+}
+
+// What the file says, empty when it says nothing
+std::string Store::Raw(const Row& row)
+{
+    if (row.keep == Keep::None || row.keep == Keep::Bridge)
+        return {};
+
+    const std::string file = FileOf(row);
+    if (row.keep == Keep::File)
+    {
+        const auto& text = Text(file);
+        return Trim(text.substr(0, text.find('\n')));
+    }
+
+    auto known = _parsed.find(file);
+    if (known == _parsed.end())
+    {
+        Lines lines;
+        std::stringstream in(Text(file));
+        std::string line;
+        const char split = row.keep == Keep::Layer ? ' ' : '=';
+        while (std::getline(in, line))
+        {
+            const auto at = line.find(split);
+            if (at != std::string::npos)
+                lines[Trim(line.substr(0, at))] = Trim(line.substr(at + 1)); // A later line wins
+        }
+        known = _parsed.emplace(file, std::move(lines)).first;
+    }
+    const auto found = known->second.find(row.key);
+    return found == known->second.end() ? std::string() : found->second;
+}
+
+float Store::Number(const Row& row)
+{
+    const auto raw = Raw(row);
+    char* end = nullptr;
+    const float value = std::strtof(raw.c_str(), &end);
+    if (raw.empty() || end == raw.c_str() || !std::isfinite(value))
+        return row.usual;
+    return row.type == 's' ? std::clamp(value, row.least, row.most) : value;
+}
+
+int Store::Choice(const Row& row)
+{
+    const auto raw = Raw(row);
+    const auto values = Split(row.values);
+    for (size_t i = 0; i < values.size(); i++)
+    {
+        if (_stricmp(values[i].c_str(), raw.c_str()) == 0)
+            return (int) i;
+    }
+    // The mod takes a missing upscaler file for off
+    if (row.keep == Keep::Upscaler && strcmp(row.key, "mode") == 0)
+        return 0;
+    return (int) row.usual;
+}
+
+bool Store::Changed(const Row& row)
+{
+    if (row.keep != Keep::Tuning)
+        return false;
+    return !Same(Number(row), row.usual);
+}
+
+bool Store::SetRaw(const Row& row, const std::string& value, bool usual)
+{
+    switch (row.keep)
+    {
+    case Keep::Tuning:
+        return ChangeLines(TuningFile, '=', { { row.key, usual ? std::string() : value } });
+    case Keep::Upscaler:
+    {
+        const bool always = strcmp(row.key, "mode") == 0 || strcmp(row.key, "preset") == 0;
+        return ChangeLines(UpscalerFile, '=', { { row.key, usual && !always ? std::string() : value } });
+    }
+    case Keep::Layer:
+        return ChangeLines(LayerFile, ' ', { { row.key, value } });
+    case Keep::File:
+        // No file means an ordinary raid
+        if (usual && strcmp(row.id, "condition") == 0)
+            return Remove(row.key);
+        return Write(row.key, value + "\n");
+    default:
+        return false;
+    }
+}
+
+bool Store::SetNumber(const Row& row, float value)
+{
+    if (row.type == 's')
+    {
+        if (row.step > 0.0f)
+            value = row.least + std::round((value - row.least) / row.step) * row.step;
+        value = std::clamp(value, row.least, row.most);
+    }
+    return SetRaw(row, Plain(value), Same(value, row.usual));
+}
+
+bool Store::SetChoice(const Row& row, int index)
+{
+    const auto values = Split(row.values);
+    if (index < 0 || index >= (int) values.size())
+        return false;
+    return SetRaw(row, values[index], index == (int) row.usual);
+}
+
+bool Store::Reset(const Row& row)
+{
+    return row.type == 'o' ? SetChoice(row, (int) row.usual) : SetNumber(row, row.usual);
+}
+
+std::string Store::Upscaler(const std::string& key, const std::string& usual)
+{
+    const Row row { "", "", "", 'p', Keep::Upscaler, key.c_str() };
+    const auto raw = Raw(row);
+    return raw.empty() ? usual : raw;
+}
+
+bool Store::SetUpscaler(const std::vector<std::pair<std::string, std::string>>& values)
+{
+    return ChangeLines(UpscalerFile, '=', Lines(values.begin(), values.end()));
+}
+
+// The switches under Features stay as they are. The rest goes back to the usual, then the preset's values go in.
+bool Store::ApplyDifficulty(const Difficulty& difficulty)
+{
+    std::stringstream in(Found() ? ReadAll(Path(TuningFile)) : std::string());
+    std::string out, line;
+    while (std::getline(in, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (line.starts_with("Features:"))
+            out += line + "\n";
+    }
+    for (auto value = difficulty.values; value->id != nullptr; value++)
+        out += std::string(value->id) + "=" + Plain(value->value) + "\n";
+    return Write(TuningFile, out);
+}
+
+bool Store::ResetAll() { return Write(TuningFile, ""); }
+
+bool Store::Exists(const char* file)
+{
+    std::error_code error;
+    return Found() && std::filesystem::exists(Path(file), error);
+}
+
+bool Store::Touch(const char* file) { return Write(file, ""); }
+
+bool Store::Remove(const char* file)
+{
+    if (!Found())
+        return false;
+    std::error_code error;
+    std::filesystem::remove(Path(file), error);
+    _texts.erase(file);
+    _parsed.erase(file);
+    if (error)
+        _trouble = std::string("Couldn't remove ") + file;
+    return !error;
+}
+
+std::string Store::LastLine(const char* file)
+{
+    const auto known = _texts.find(file);
+    if (known != _texts.end())
+        return known->second;
+
+    // Only the end of it: a log can be long
+    std::string last;
+    std::ifstream in(Path(file), std::ios::binary | std::ios::ate);
+    if (Found() && in)
+    {
+        const std::streamoff size = in.tellg();
+        const std::streamoff from = size > 512 ? size - 512 : 0;
+        in.seekg(from);
+        std::string text { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+        text = Trim(text);
+        last = text.substr(text.find_last_of('\n') == std::string::npos ? 0 : text.find_last_of('\n') + 1);
+    }
+    return _texts[file] = last;
+}
+} // namespace Marauders
