@@ -1279,8 +1279,8 @@ static void DrawPicture(Canvas& canvas)
     SliderRow(canvas, "Features:FOV", "Field of view", "How wide you see. Not tried in the game yet", nullptr,
               "Next start");
     SwitchRow(canvas, "Features:MOTION_BLUR", "Motion blur", "Smears the picture as you turn");
-    SwitchRow(canvas, "Features:FP_MASK", "Mask in front of your eyes",
-              "The edge of the mask and goggles you see in raids", "Next start");
+    SwitchRow(canvas, "Features:FP_MASK", "First-person mask", "The edge of the mask and goggles you see in raids",
+              "Next start");
 }
 
 // FRAME RATE -----------------------------
@@ -1378,7 +1378,7 @@ static void DrawRate(Canvas& canvas)
 
     {
         const int mode = LimitMode();
-        RowSpec spec { "lim", "Frame limit",
+        RowSpec spec { "lim", "FPS Limit",
                        mode == 0   ? "Default holds you near 120"
                        : mode == 1 ? "As fast as this PC can"
                                    : "Holds the game here" };
@@ -1473,7 +1473,7 @@ static void DrawRate(Canvas& canvas)
 
     {
         const bool dis = blocked || !FramesOn();
-        RowSpec spec { "hud", "Keep the HUD steady", "Without it the HUD ghosts as you turn" };
+        RowSpec spec { "hud", "HUDFix", "Without it the HUD ghosts as you turn" };
         spec.dis = dis;
         spec.why = dis ? "Needs frame generation" : maker == 2 ? "Held on while XeFG makes the frames" : nullptr;
         const auto at = Row_(canvas, spec, u(42));
@@ -1509,11 +1509,11 @@ static void DrawRate(Canvas& canvas)
         const auto key = host->keyName(config->FpsShortcutKey.value_or_default());
         static char under[96];
         snprintf(under, sizeof(under), "%s shows or hides it", key.c_str());
-        const auto at = Row_(canvas, { "fps", "Frame rate display", under }, u(42));
+        const auto at = Row_(canvas, { "fps", "FPS Overlay", under }, u(42));
         int shown = config->ShowFps.value_or_default() ? -1 : 0;
         for (int i = 0; i < 3 && shown < 0; i++)
             shown = config->FpsOverlayType.value_or_default() == types[i] ? i + 1 : shown;
-        if (const int type = Choices(at, "fps", { "Off", "FPS only", "Detailed", "With graphs" }, shown); type >= 0)
+        if (const int type = Choices(at, "fps", { "Off", "Just FPS", "Detailed", "Full + Graph" }, shown); type >= 0)
         {
             config->ShowFps = type > 0;
             if (type > 0)
@@ -1577,19 +1577,19 @@ static void DrawRaid(Canvas& canvas)
     Hot(canvas, "dif", top, canvas.y - top);
 
     StepRow(canvas, "length", "Raid length", "", "Next raid");
-    StepRow(canvas, "gate", "Way out opens", "When the space gate arrives", "Next raid");
-    StepRow(canvas, "condition", "Special raid", "Changes some settings for one raid. Yours come back after it",
+    StepRow(canvas, "gate", "Space gate arrives", "When the way out opens", "Next raid");
+    StepRow(canvas, "condition", "Raid conditions", "Changes some settings for one raid. Yours come back after it",
             nullptr);
     SliderRow(canvas, "Spawns:CREWS", "Rival crews", "Fewer is calmer, and runs better",
               [](float v) { return v < 0.5f ? std::string("All 11") : Number(v, 1.0f); });
-    SliderRow(canvas, "Crews:BARON", "The Red Baron flies", "He hunts every ship he sees",
+    SliderRow(canvas, "Crews:BARON", "Red Baron", "He hunts every ship he sees",
               [](float v)
               {
                   return v >= 0.999f  ? std::string("Every raid")
                          : v > 0.001f ? Number(std::round(v * 100.0f), 1.0f) + "%"
                                       : std::string("Never");
               });
-    SliderRow(canvas, "Loot:FLOOR_LOOT", "Loot lying around", "1x is the game as made", nullptr);
+    SliderRow(canvas, "Loot:FLOOR_LOOT", "Floor loot", "1x is the game as made", nullptr);
     SliderRow(canvas, "Loot:BODY_LOOT", "Loot on bodies", "1x is the game as made", nullptr);
     SwitchRow(canvas, "Features:KEEP_PROGRESS_ON_DEATH", "Keep contract progress when you die",
               "Your gear is still lost. Not tried in the game yet");
@@ -1663,7 +1663,7 @@ static void DrawMap(Canvas& canvas)
               nullptr, !map, why);
     SwitchRow(canvas, "Features:CREW_HUD", "Crew monitors", "Name, health and heartbeat of each crewmate");
     SwitchRow(canvas, "Features:HINTS", "First-time hints", "A short line the first time you reach something new");
-    SwitchRow(canvas, "Features:DEATH_SCREEN", "Who killed you", "After a death: who, with what, from how far");
+    SwitchRow(canvas, "Features:DEATH_SCREEN", "Death screen", "After a death: who, with what, from how far");
 }
 
 // MENU -----------------------------
@@ -1717,7 +1717,7 @@ static void DrawMenuTab(Canvas& canvas)
 {
     static const std::tuple<const char*, const char*, const char*> keys[] = {
         { "10476", "Menu key", "Opens and closes this menu. Escape keeps it, Backspace unbinds" },
-        { "10477", "Frame rate display key", "Shows or hides it" },
+        { "10477", "FPS Overlay key", "Shows or hides it" },
         { "10479", "Frame generation key", "Switches it on and off while you play" },
     };
     for (const auto& [id, name, under] : keys)
@@ -1728,7 +1728,7 @@ static void DrawMenuTab(Canvas& canvas)
 
     {
         auto config = Config::Instance();
-        const auto at = Row_(canvas, { "10518", "Size of this menu", "Automatic fits it to your screen" }, u(28));
+        const auto at = Row_(canvas, { "10518", "Menu Scale", "Automatic fits it to your screen" }, u(28));
         float step = config->MenuScale.has_value()
                          ? std::clamp(std::round(config->MenuScale.value() * 10.0f) - 4.0f, 1.0f, 16.0f)
                          : 0.0f;
@@ -2556,21 +2556,21 @@ static const std::vector<Entry>& Index()
         { TabPicture, "edges", "Edge Detection", "Calmer shimmers less", "shimmer flicker mipmap" },
         { TabPicture, "Features:FOV", "Field of view", "How wide you see", "fov" },
         { TabPicture, "Features:MOTION_BLUR", "Motion blur", "Smears the picture as you turn", "" },
-        { TabPicture, "Features:FP_MASK", "Mask in front of your eyes", "The mask and goggles", "vr" },
-        { TabRate, "lim", "Frame limit", "", "fps cap unlimited smoothing 120" },
+        { TabPicture, "Features:FP_MASK", "First-person mask", "The mask and goggles", "vr" },
+        { TabRate, "lim", "FPS Limit", "", "fps cap unlimited smoothing 120" },
         { TabRate, "vs", "V-Sync", "", "vsync tearing" },
         { TabRate, "lat", "Low latency", "Less delay between your mouse and the screen", "reflex delay lag" },
         { TabRate, "fg", "Frame generation", "A made frame after each drawn one", "fsr xefg dlssg optifg" },
-        { TabRate, "hud", "Keep the HUD steady", "Without it the HUD ghosts as you turn", "hudfix ghost" },
+        { TabRate, "hud", "HUDFix", "Without it the HUD ghosts as you turn", "hudfix ghost" },
         { TabRate, "dx", "DirectX", "", "11 12" },
-        { TabRate, "fps", "Frame rate display", "", "fps counter overlay" },
+        { TabRate, "fps", "FPS Overlay", "", "fps counter overlay" },
         { TabRaid, "dif", "Difficulty", "", "easy normal hard" },
         { TabRaid, "length", "Raid length", "", "time" },
-        { TabRaid, "gate", "Way out opens", "", "space gate" },
-        { TabRaid, "condition", "Special raid", "", "conditions event" },
+        { TabRaid, "gate", "Space gate arrives", "", "space gate" },
+        { TabRaid, "condition", "Raid conditions", "", "conditions event" },
         { TabRaid, "Spawns:CREWS", "Rival crews", "", "enemies" },
-        { TabRaid, "Crews:BARON", "The Red Baron flies", "", "" },
-        { TabRaid, "Loot:FLOOR_LOOT", "Loot lying around", "", "floor" },
+        { TabRaid, "Crews:BARON", "Red Baron", "", "" },
+        { TabRaid, "Loot:FLOOR_LOOT", "Floor loot", "", "floor" },
         { TabRaid, "Loot:BODY_LOOT", "Loot on bodies", "", "" },
         { TabRaid, "Features:KEEP_PROGRESS_ON_DEATH", "Keep contract progress when you die", "", "" },
         { TabCrew, "crew-hold", "Hold, or follow you", "", "order" },
@@ -2580,9 +2580,9 @@ static const std::vector<Entry>& Index()
         { TabMap, "mapsize", "Small map size", "", "" },
         { TabMap, "Features:CREW_HUD", "Crew monitors", "", "health" },
         { TabMap, "Features:HINTS", "First-time hints", "", "" },
-        { TabMap, "Features:DEATH_SCREEN", "Who killed you", "", "" },
+        { TabMap, "Features:DEATH_SCREEN", "Death screen", "", "" },
         { TabMenu, "10476", "Menu key", "Opens and closes this menu", "home insert" },
-        { TabMenu, "10518", "Size of this menu", "", "scale" },
+        { TabMenu, "10518", "Menu Scale", "", "scale" },
     };
     for (const auto& entry : everyday)
         add(entry.label, kTabNames[entry.tab], entry.help, entry.more, entry.tab, 0, "", entry.row);
@@ -3187,7 +3187,7 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
     char text[96];
     part("", host->drawing ? host->upscalerName : "No upscaler");
     if (host->drawing)
-        part("Draws", host->drawsAt);
+        part("Render", host->drawsAt);
     part("DirectX", host->dx12 ? "12" : "11");
     static const char* outputs[] = { "Off", "FSR", "DLSS", "XeFG", "Reprojection", "Flip Meter" };
     part("Frame generation", outputs[std::clamp(host->fgRunning, 0, 5)]);

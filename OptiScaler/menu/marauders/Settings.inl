@@ -30,7 +30,7 @@ static const Cfg inputs_9978[] = { Of<&Config::EnableFsr2Inputs>::cfg, Of<&Confi
 static const Cfg inputs_9979[] = { Of<&Config::EnableFsr3Inputs>::cfg, Of<&Config::UseFsr3Inputs>::cfg, Of<&Config::Fsr3Pattern>::cfg };
 static const Cfg inputs_9980[] = { Of<&Config::EnableFfxInputs>::cfg, Of<&Config::UseFfxInputs>::cfg, {} };
 
-static const Row row_0 = { "mode", "Drawn by", "", 'o', Keep::Upscaler, "mode", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", "off|dlss|fsr3|fsr31|fsr4|fsr4lite|fsr23|xess|watch", When::Now };
+static const Row row_0 = { "mode", "Upscaler backend", "", 'o', Keep::Upscaler, "mode", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", "off|dlss|fsr3|fsr31|fsr4|fsr4lite|fsr23|xess|watch", When::Now };
 static const Row row_1 = { "dlsspreset", "Our pick of NVIDIA's model", "", 'o', Keep::Upscaler, "dlss_preset", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "NVIDIA's choice|J|K|L|M", "default|j|k|l|m", When::Now };
 static const Row row_2 = { "Features:SHARPEN", "Game sharpening", "", 's', Keep::Tuning, "Features:SHARPEN", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", 0.0f, "", "", When::Now };
 static const Row row_3 = { "modsharp", "Our mod's sharpening", "", 's', Keep::Upscaler, "sharpness", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
@@ -338,13 +338,13 @@ static const Row row_304 = { "Features:FRAME_LOG", "Frame times in the log", "",
 static const Row row_305 = { "Features:DEBUG_MENU", "F9 opens this page", "", 'c', Keep::Tuning, "Features:DEBUG_MENU", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Start };
 
 static const Item items_upscaler_0[] = {
-    { "mode", 'o', "Drawn by", "OptiScaler is the default. The others are built into our mod and skip OptiScaler", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", nullptr, &row_0, nullptr, nullptr, 0, false },
+    { "mode", 'o', "Upscaler backend", "OptiScaler is the default. The others are built into our mod and skip OptiScaler", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", nullptr, &row_0, nullptr, nullptr, 0, false },
     { "modenow", 'p', "In use now", "What is enlarging the picture now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_upscaler_1[] = {
     { "4081", 'o', "Upscaler", "What enlarges the picture. The same choice as Upscaler under Everyday", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 4.1.2|FSR 3.1.6|XeSS|FSR 2.2|DLSS", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "4272", 'o', "FFX Upscaler", "Which version of AMD's FSR does the work", "n:fsr", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 4.1.2|FSR 3.1.6|FSR 2.3.4", nullptr, nullptr, nullptr, &Of<&Config::FfxUpscalerIndex>::cfg, 0, true },
-    { "4096", 'p', "Draws at -> shown at", "The size the game draws, and the size you see", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "4096", 'p', "Render -> Output", "The size the game draws, and the size you see", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "4445", 'c', "Upscaler Debug View", "Lays FSR's working pictures over the game: movement top left, blending top right", "n:fsr", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FsrDebugView>::cfg, 0, false },
 };
 static const Item items_upscaler_2[] = {
@@ -379,7 +379,7 @@ static const Item items_upscaler_7[] = {
     { "4069", 'o', "Ray Reconstruction", "Cleans up ray tracing. Marauders has no ray tracing", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Auto|Off|XeSS|FSR 4", nullptr, nullptr, nullptr, &Of<&Config::RRRegularUpscaler>::cfg, 0, false },
 };
 static const Card cards_upscaler[] = {
-    { "Who draws", "", "", items_upscaler_0, (int) std::size(items_upscaler_0) },
+    { "Backend", "", "", items_upscaler_0, (int) std::size(items_upscaler_0) },
     { "Upscaler", "", "", items_upscaler_1, (int) std::size(items_upscaler_1) },
     { "Dx11 with Dx12", "n:dx11", "", items_upscaler_2, (int) std::size(items_upscaler_2) },
     { "FSR 4", "", "", items_upscaler_3, (int) std::size(items_upscaler_3) },
@@ -665,7 +665,7 @@ static const Item items_rate_0[] = {
     { "directx", 'm', "DirectX", "12 is experimental", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "11|12", nullptr, &row_17, nullptr, nullptr, 's', false },
 };
 static const Item items_rate_1[] = {
-    { "7790", 's', "FPS Limit", "Holds the game to this many frames a second. 0 = no limit. The same as Frame limit under Everyday", "", 0.0f, 200.0f, 1.0f, 0.0f, "%.0f", "", "None", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FramerateLimit>::cfg, 0, false },
+    { "7790", 's', "FPS Limit", "Holds the game to this many frames a second. 0 = no limit. The same as FPS Limit under Everyday", "", 0.0f, 200.0f, 1.0f, 0.0f, "%.0f", "", "None", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FramerateLimit>::cfg, 0, false },
     { "7792", 'b', "Apply Limit", "Uses the limit set here", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7799", 'b', "Reset Limit", "Takes the limit off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7773", 'p', "Current method", "What is holding the frame rate now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -753,7 +753,7 @@ static const Card cards_fg[] = {
     { "For games with their own frame generation", "x:Marauders has none", "", items_fg_4, (int) std::size(items_fg_4) },
 };
 static const Item items_optifg_0[] = {
-    { "7019", 'c', "HUDFix", "Keeps the HUD from ghosting. The same as Keep the HUD steady under Everyday", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGHUDFix>::cfg, 0, false },
+    { "7019", 'c', "HUDFix", "Keeps the HUD from ghosting. The same as HUDFix under Everyday", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGHUDFix>::cfg, 0, false },
     { "7034", 'i', "Limit", "How many tries before it takes the picture without HUD. High values may crash", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7047", 'b', "Res", "Starts the count again", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7053", 'c', "Extended", "Looks at more kinds of picture. May crash or slow down", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGHUDFixExtended>::cfg, 0, false },
@@ -1725,7 +1725,7 @@ static const Page kPages[] = {
     { "rate", "xefg", "XeFG", "Makers", "Settings of XeFG as the maker.", cards_xefg, (int) std::size(cards_xefg) },
     { "rate", "dlssg", "DLSS, Flip Meter", "Makers", "Settings of DLSS as the maker, and of the Flip Meter.", cards_dlssg, (int) std::size(cards_dlssg) },
     { "rate", "reproj", "Reprojection", "Makers", "Moves the last picture with your mouse. Still being made by OptiScaler.", cards_reproj, (int) std::size(cards_reproj) },
-    { "rate", "overlay", "Frame rate display", "On your screen", "What it shows and where.", cards_overlay, (int) std::size(cards_overlay) },
+    { "rate", "overlay", "FPS Overlay", "On your screen", "What it shows and where.", cards_overlay, (int) std::size(cards_overlay) },
     { "rate", "look", "Its look", "On your screen", "Letters, colours and ready-made looks.", cards_look, (int) std::size(cards_look) },
     { "raid", "rules", "Rules", "The raid", "How the next raid is played.", cards_rules, (int) std::size(cards_rules) },
     { "raid", "many", "How many", "The raid", "Lower numbers also give a better frame rate.", cards_many, (int) std::size(cards_many) },
