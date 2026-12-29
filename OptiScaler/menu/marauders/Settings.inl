@@ -30,7 +30,6 @@ static const Cfg inputs_9978[] = { Of<&Config::EnableFsr2Inputs>::cfg, Of<&Confi
 static const Cfg inputs_9979[] = { Of<&Config::EnableFsr3Inputs>::cfg, Of<&Config::UseFsr3Inputs>::cfg, Of<&Config::Fsr3Pattern>::cfg };
 static const Cfg inputs_9980[] = { Of<&Config::EnableFfxInputs>::cfg, Of<&Config::UseFfxInputs>::cfg, {} };
 
-static const Row row_0 = { "mode", "Upscaler backend", "", 'o', Keep::Upscaler, "mode", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", "off|dlss|fsr3|fsr31|fsr4|fsr4lite|fsr23|xess|watch", When::Now };
 static const Row row_1 = { "dlsspreset", "Our pick of NVIDIA's model", "", 'o', Keep::Upscaler, "dlss_preset", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "NVIDIA's choice|J|K|L|M", "default|j|k|l|m", When::Now };
 static const Row row_2 = { "Features:SHARPEN", "Game sharpening", "", 's', Keep::Tuning, "Features:SHARPEN", 0.0f, 2.0f, 0.1f, 0.5f, "%.1f", "", 0.0f, "", "", When::Now };
 static const Row row_3 = { "modsharp", "Our mod's sharpening", "", 's', Keep::Upscaler, "sharpness", 0.0f, 1.0f, 0.05f, 0.0f, "%.2f", "", 0.0f, "", "", When::Now };
@@ -338,7 +337,8 @@ static const Row row_304 = { "Features:FRAME_LOG", "Frame times in the log", "",
 static const Row row_305 = { "Features:DEBUG_MENU", "F9 opens this page", "", 'c', Keep::Tuning, "Features:DEBUG_MENU", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Start };
 
 static const Item items_upscaler_0[] = {
-    { "mode", 'o', "Upscaler backend", "OptiScaler is the default. The others are built into our mod and skip OptiScaler", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "Off|OptiScaler|Built in: FSR 3.1 for DirectX 11|Built in: FSR 3.1 from AMD's file|Built in: FSR 4 from AMD's file|Built in: FSR 4, the small model|Built in: FSR 2.3 from AMD's file|Built in: XeSS|Measure only, change nothing", nullptr, &row_0, nullptr, nullptr, 0, false },
+    { "pve-backend", 'o', "Upscaler backend", "OptiScaler is the default. Without OptiScaler, one of the upscalers built into our mod draws", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "OptiScaler|Without OptiScaler", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "pve-direct", 'o', "Upscaler", "Which of our mod's own upscalers draws", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 2.3|FSR 3.1|FSR 4|FSR 4 small model|XeSS", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "modenow", 'p', "In use now", "What is enlarging the picture now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_upscaler_1[] = {
@@ -601,10 +601,10 @@ static const Item items_fixes_3[] = {
     { "7714", 'p', "Now", "What is used now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_fixes[] = {
-    { "Init flags", "", "", items_fixes_0, (int) std::size(items_fixes_0) },
+    { "Init Flags", "", "", items_fixes_0, (int) std::size(items_fixes_0) },
     { "Reactive mask", "x:our mod sends no mask", "", items_fixes_1, (int) std::size(items_fixes_1) },
-    { "FSR common settings", "n:fsr", "", items_fixes_2, (int) std::size(items_fixes_2) },
-    { "FoV and camera", "n:fsr", "", items_fixes_3, (int) std::size(items_fixes_3) },
+    { "FSR Common Settings", "n:fsr", "", items_fixes_2, (int) std::size(items_fixes_2) },
+    { "FoV & Camera Values", "n:fsr", "", items_fixes_3, (int) std::size(items_fixes_3) },
 };
 static const Item items_inputs_0[] = {
     { "9978", 'I', "FSR2", "Listen for FSR 2 from the game", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, inputs_9978, 's', false },
@@ -634,12 +634,12 @@ static const Item items_inputs_5[] = {
     { "9003", 'p', "Plugins", "Extra files loaded now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_inputs[] = {
-    { "Upscaler inputs", "n:otherinput", "", items_inputs_0, (int) std::size(items_inputs_0) },
-    { "Spoofing and hooks", "", "", items_inputs_1, (int) std::size(items_inputs_1) },
+    { "Upscaler Inputs", "n:otherinput", "", items_inputs_0, (int) std::size(items_inputs_0) },
+    { "Spoofing", "", "", items_inputs_1, (int) std::size(items_inputs_1) },
     { "Startup", "", "", items_inputs_2, (int) std::size(items_inputs_2) },
     { "Shaders", "", "", items_inputs_3, (int) std::size(items_inputs_3) },
-    { "Active quirks", "", "lines", items_inputs_4, (int) std::size(items_inputs_4) },
-    { "Loaded ASI plugins", "", "lines", items_inputs_5, (int) std::size(items_inputs_5) },
+    { "Active Quirks", "", "lines", items_inputs_4, (int) std::size(items_inputs_4) },
+    { "Loaded ASI Plugins", "", "lines", items_inputs_5, (int) std::size(items_inputs_5) },
 };
 static const Item items_barriers_0[] = {
     { "9132", 'o', "Color", "State of the colour picture. Leave on AUTO", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "AUTO|COMMON|VERTEX_AND_CONSTANT_BUFFER|INDEX_BUFFER|RENDER_TARGET|UNORDERED_ACCESS|DEPTH_WRITE|DEPTH_READ|NON_PIXEL_SHADER_RESOURCE|PIXEL_SHADER_RESOURCE|STREAM_OUT|INDIRECT_ARGUMENT|COPY_DEST|COPY_SOURCE|RESOLVE_DEST|RESOLVE_SOURCE|RAYTRACING_ACCELERATION_STRUCTURE|SHADING_RATE_SOURCE|GENERIC_READ|ALL_SHADER_RESOURCE|PRESENT|PREDICATION|VIDEO_DECODE_READ|VIDEO_DECODE_WRITE|VIDEO_PROCESS_READ|VIDEO_PROCESS_WRITE|VIDEO_ENCODE_READ|VIDEO_ENCODE_WRITE", values_14, nullptr, nullptr, &Of<&Config::ColorResourceBarrier>::cfg, 0, false },
@@ -654,8 +654,8 @@ static const Item items_barriers_1[] = {
     { "9164", 'c', "Restore Graphic Root Signature", "Puts the game's drawing setup back after upscaling. Try it if things vanish", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::RestoreGraphicSignature>::cfg, 0, false },
 };
 static const Card cards_barriers[] = {
-    { "Resource barriers", "n:dx12own", "", items_barriers_0, (int) std::size(items_barriers_0) },
-    { "Root signatures", "n:dx12", "", items_barriers_1, (int) std::size(items_barriers_1) },
+    { "Resource Barriers", "n:dx12own", "", items_barriers_0, (int) std::size(items_barriers_0) },
+    { "Root Signatures", "n:dx12", "", items_barriers_1, (int) std::size(items_barriers_1) },
 };
 static const Item items_rate_0[] = {
     { "Features:UNLIMITED_FPS", 'c', "No frame limit", "Takes off the game's cap (144 at most) and its smoothing, which holds you near 120", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_16, nullptr, nullptr, 0, false },
@@ -1524,8 +1524,8 @@ static const Card cards_menu[] = {
     { "Theme and color", "", "", items_menu_2, (int) std::size(items_menu_2) },
 };
 static const Item items_custom_0[] = {
-    { "11081", 'c', "Show Custom tab", "Shows the boxes picked below on this page", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::CustomTabEnabled>::cfg, 0, false },
-    { "11146", 'b', "Reset Custom Tab", "Empties your page", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "11081", 'c', "Show Favourites", "Shows the ticked boxes on this page", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::CustomTabEnabled>::cfg, 0, false },
+    { "11146", 'b', "Reset Favourites", "Empties your page", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_custom_1[] = {
     { "11125", 'c', "Upscaling: Upscalers", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -1568,8 +1568,8 @@ static const Item items_custom_1[] = {
     { "11125-38", 'c', "Status: Logging", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_custom[] = {
-    { "Custom tab", "", "", items_custom_0, (int) std::size(items_custom_0) },
     { "Boxes to show", "n:customtab", "", items_custom_1, (int) std::size(items_custom_1) },
+    { "Favourites", "", "", items_custom_0, (int) std::size(items_custom_0) },
 };
 static const Item items_status_0[] = {
     { "9184", 'c', "To File", "Writes OptiScaler.log beside the game", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::LogToFile>::cfg, 0, false },
@@ -1709,9 +1709,9 @@ static const Page kPages[] = {
     { "picture", "textures", "Textures", "Graphics", "How sharp or calm surfaces are. Counts from the next start or a new size.", cards_textures, (int) std::size(cards_textures) },
     { "picture", "view", "View", "Graphics", "What you see and how it moves.", cards_view, (int) std::size(cards_view) },
     { "picture", "magnifier", "Magnifier", "Graphics", "A magnifying glass, to compare settings closely.", cards_magnifier, (int) std::size(cards_magnifier) },
-    { "picture", "fixes", "Picture fixes", "Game fixes", "Only if the picture looks wrong. Marauders needs none of these today.", cards_fixes, (int) std::size(cards_fixes) },
-    { "picture", "inputs", "Inputs and hooks", "Game fixes", "How OptiScaler gets into the game. Counts from the next start.", cards_inputs, (int) std::size(cards_inputs) },
-    { "picture", "barriers", "Barriers, root sig.", "Game fixes", "For fault finding with an OptiScaler developer. Leave on AUTO.", cards_barriers, (int) std::size(cards_barriers) },
+    { "picture", "fixes", "Init Flags and Masks", "Compatibility", "Only if the picture looks wrong. Marauders needs none of these today.", cards_fixes, (int) std::size(cards_fixes) },
+    { "picture", "inputs", "Upscaler Inputs and Spoofing", "Compatibility", "How OptiScaler gets into the game. Counts from the next start.", cards_inputs, (int) std::size(cards_inputs) },
+    { "picture", "barriers", "Resource Barriers and Root Signatures", "Compatibility", "For fault finding with an OptiScaler developer. Leave on AUTO.", cards_barriers, (int) std::size(cards_barriers) },
     { "rate", "rate", "Frame rate, V-Sync", "Frames", "How many frames, and when they are shown.", cards_rate, (int) std::size(cards_rate) },
     { "rate", "latency", "Low latency", "Frames", "The delay between your mouse and the screen.", cards_latency, (int) std::size(cards_latency) },
     { "rate", "fg", "Frame generation", "Frames", "Puts made frames between the drawn ones. DirectX 12 only.", cards_fg, (int) std::size(cards_fg) },
@@ -1745,7 +1745,7 @@ static const Page kPages[] = {
     { "map", "words", "Words in a raid", "HUD", "Lines and screens our mod adds. The game has none of these itself.", cards_words, (int) std::size(cards_words) },
     { "map", "lobby", "Lobby", "HUD", "What our mod adds in the lobby.", cards_lobby, (int) std::size(cards_lobby) },
     { "menu", "menu", "Keys, colours", "System", "The keys, and the look OptiScaler uses for its messages and frame rate display.", cards_menu, (int) std::size(cards_menu) },
-    { "menu", "custom", "Custom page", "System", "OptiScaler's Custom tab: the boxes you pick are shown here.", cards_custom, (int) std::size(cards_custom) },
+    { "menu", "custom", "Favourites", "System", "Tick the boxes you use most and they are gathered on this page.", cards_custom, (int) std::size(cards_custom) },
     { "menu", "status", "Status and log", "OptiScaler", "What OptiScaler found and what it is doing.", cards_status, (int) std::size(cards_status) },
 };
 

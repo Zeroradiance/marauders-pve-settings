@@ -321,6 +321,76 @@ static bool Upscaling()
     return mode != "off" && mode != "watch";
 }
 
+// "Upscaler Input": how our mod hands the frame to OptiScaler, and the mode= that does it (the launcher's table too)
+struct Feed
+{
+    const char* input;
+    const char* mode;
+};
+static constexpr Feed kFeeds[] = { { "dlss", "dlss" }, { "fsr", "fsr31" }, { "xess", "xess" } };
+// Our mod's own, in the order of the "Upscaler" list under "Without OptiScaler". fsr3 is FSR 3.1 under both DirectX
+static constexpr const char* kDirect[] = { "fsr23", "fsr3", "fsr4", "fsr4lite", "xess" };
+
+// One of our mod's own was picked, or the file names one that is never handed over
+static bool WithoutOptiScaler()
+{
+    if (!Upscaling())
+        return false;
+    const auto mode = UpscalerMode();
+    return store.Upscaler("route", "") == "builtin" || (mode != "dlss" && mode != "fsr31" && mode != "xess");
+}
+
+// Only the FSR 3.1 built into our mod for DirectX 11 is out of OptiScaler's sight. It takes over the others.
+static bool PastOptiScaler() { return WithoutOptiScaler() && UpscalerMode() == "fsr3" && !host->dx12; }
+
+static int FeedIndex()
+{
+    const bool handed = Upscaling() && !WithoutOptiScaler();
+    const auto now = handed ? UpscalerMode() : store.Upscaler("input", "dlss");
+    for (int i = 0; i < (int) std::size(kFeeds); i++)
+        if (now == (handed ? kFeeds[i].mode : kFeeds[i].input))
+            return i;
+    return 0;
+}
+
+// Upscaling through OptiScaler, fed as "Upscaler Input" says
+static void HandOver()
+{
+    const auto& feed = kFeeds[FeedIndex()];
+    store.SetUpscaler({ { "mode", feed.mode }, { "input", feed.input }, { "route", "" } });
+}
+
+static void SetFeed(int index)
+{
+    if (WithoutOptiScaler())
+        return;
+    if (Upscaling())
+        store.SetUpscaler({ { "mode", kFeeds[index].mode }, { "input", kFeeds[index].input }, { "route", "" } });
+    else
+        store.SetUpscaler({ { "input", kFeeds[index].input } });
+}
+
+static int DirectIndex()
+{
+    const auto mode = UpscalerMode();
+    if (mode == "fsr31")
+        return 1;
+    for (int i = 0; i < (int) std::size(kDirect); i++)
+        if (mode == kDirect[i])
+            return i;
+    return -1;
+}
+
+static void SetDirect(int index) { store.SetUpscaler({ { "mode", kDirect[index] }, { "route", "builtin" } }); }
+
+static void SetBackend(bool without)
+{
+    if (without && !WithoutOptiScaler())
+        SetDirect(1); // FSR 3.1
+    else if (!without)
+        HandOver();
+}
+
 static bool SizeOverridden()
 {
     auto config = Config::Instance();
@@ -432,6 +502,10 @@ static int Choice(const Item& item)
     const std::string id = item.id;
     auto config = Config::Instance();
 
+    if (id == "pve-backend")
+        return WithoutOptiScaler() ? 1 : 0;
+    if (id == "pve-direct")
+        return DirectIndex();
     if (id == "4081")
     {
         switch (host->picked)
@@ -505,8 +579,8 @@ static bool On(const char* id) { return On(ById(id)); }
 // Is the setting one the menu can change at all
 static bool Built(const Item& item)
 {
-    static const char* specials[] = { "4081", "4272", "4310", "8141", "5908", "6685",
-                                      "6203", "6397", "6466", "7658", "7667" };
+    static const char* specials[] = { "pve-backend", "pve-direct", "4081", "4272", "4310", "8141", "5908",
+                                      "6685",        "6203",       "6397", "6466", "7658", "7667" };
     if (item.row != nullptr)
         return true;
     for (const auto id : specials)
@@ -635,7 +709,7 @@ static const char* MissingText(const std::string& name)
         { "poscustom", "Needs Overlay Position: Custom" },
         { "typecustom", "Needs Overlay Type: Custom" },
         { "shadow", "Needs Text Shadow" },
-        { "customtab", "Needs Show Custom tab" },
+        { "customtab", "Needs Show Favourites" },
         { "dx11", "Only under DirectX 11" },
         { "dx12", "Only under DirectX 12" },
         { "dx12own", "Only under DirectX 12" },
@@ -685,6 +759,13 @@ static const char* Meeting(const Item& item, bool& dead)
         if (Raw(ById("Features:SHARPEN")) > 0.0 && config->OverrideSharpness.value_or_default() &&
             config->Sharpness.value_or_default() > 0.0f)
             return "Adds to the game's Sharpen, below. Use one";
+    }
+    if (id == "pve-direct" && !PastOptiScaler())
+        return "OptiScaler is in the game and takes this one over: its own Upscaler choice draws";
+    if (id == "4081" && WithoutOptiScaler())
+    {
+        dead = PastOptiScaler();
+        return dead ? "Not used without OptiScaler" : "OptiScaler takes yours over, so this still draws";
     }
     if (id == "scale" && SizeOverridden())
     {
@@ -873,6 +954,17 @@ static void SetChoice(const Item& item, int index)
     const std::string id = item.id;
     auto config = Config::Instance();
 
+    if (id == "pve-backend")
+    {
+        SetBackend(index == 1);
+        return;
+    }
+    if (id == "pve-direct")
+    {
+        SetDirect(index);
+        return;
+    }
+
     if (id == "4081")
     {
         static const Pick picks[] = { Pick::Fsr4, Pick::Fsr3, Pick::XeSS, Pick::Fsr2, Pick::DLSS };
@@ -935,6 +1027,8 @@ static void SetChoice(const Item& item, int index)
 
 static void ResetItem(const Item& item)
 {
+    if (strcmp(item.id, "pve-backend") == 0)
+        SetBackend(false);
     if (item.row != nullptr)
     {
         if (item.type == 'b' || item.type == 't')
@@ -1233,7 +1327,7 @@ static void PickQuality(int index)
     menu.customSize = false;
     std::vector<std::pair<std::string, std::string>> values { { "preset", kQualities[index].value }, { "scale", "" } };
     if (!Upscaling())
-        values.push_back({ "mode", "dlss" });
+        HandOver();
     store.SetUpscaler(values);
     // A size fixed in OptiScaler would win over the one just picked
     if (SizeOverridden())
@@ -1298,7 +1392,7 @@ static void PickUpscaler(int index)
     }
     if (host->pick(picks[index - 1]))
     {
-        store.SetUpscaler({ { "mode", "dlss" } }); // Our mod hands the picture to OptiScaler
+        HandOver(); // Our mod hands the picture to OptiScaler
         Changed();
         menu.refusedUntil = 0.0;
     }
@@ -1394,15 +1488,15 @@ static void DrawPicture(Canvas& canvas)
                                  : "What does the enlarging. DLSS needs an NVIDIA RTX card" };
         if (host->nowMs < menu.refusedUntil)
             spec.why = "This PC can't run that one";
-        else if (!off && UpscalerMode() != "dlss")
-            spec.why = "One built into our mod draws now. Pick one here to hand it to OptiScaler";
+        else if (WithoutOptiScaler())
+            spec.why = "Not used without OptiScaler. Pick one to go back to it";
         spec.dis = !found;
         const auto at = Row_(canvas, spec, u(42));
         int now = 0;
         if (!off)
         {
             now = -1;
-            if (UpscalerMode() == "dlss")
+            if (!WithoutOptiScaler())
                 now = host->picked == Pick::Fsr4   ? 1
                       : host->picked == Pick::Fsr3 ? 2
                       : host->picked == Pick::XeSS ? 3
@@ -1413,6 +1507,19 @@ static void DrawPicture(Canvas& canvas)
                 Choices(at, "up", { "Off", "FSR 4", "FSR 3.1", "XeSS", "DLSS" }, now, host->rtx ? 0u : 1u << 4, !found);
             up >= 0)
             PickUpscaler(up);
+    }
+
+    {
+        const bool without = WithoutOptiScaler();
+        RowSpec spec { "in", "Upscaler Input",
+                       "What our mod hands over to OptiScaler; it does not change what does the upscaling" };
+        spec.dis = !found || without;
+        if (without)
+            spec.why = "Not used without OptiScaler";
+        const auto at = Row_(canvas, spec, u(42));
+        if (const int in = Choices(at, "in", { "DLSS", "FSR", "XeSS" }, without ? -1 : FeedIndex(), 0, spec.dis);
+            in >= 0)
+            SetFeed(in);
     }
 
     {
@@ -2044,11 +2151,17 @@ static void Combo(const Item& item, ImVec2 at, float width, bool dis)
             parts.push_back(option.c_str());
     }
     const int chosen = Choice(item);
+    std::string shown = chosen >= 0 && chosen < (int) parts.size() ? parts[chosen] : "";
+    // What Auto came to, where that is known
+    if (chosen == 0 && strcmp(item.id, "4402") == 0 && *host->fsr4Model != 0)
+        shown += std::string(" (") + host->fsr4Model + ")";
+    if (chosen == 0 && strcmp(item.id, "4348") == 0 && host->fsr4Preset >= 0)
+        shown += " (Preset " + std::to_string(host->fsr4Preset) + ")";
     Framed framed;
     ImGui::SetCursorScreenPos(at);
     ImGui::SetNextItemWidth(width);
     ImGui::BeginDisabled(dis);
-    if (ImGui::BeginCombo("##o", chosen >= 0 && chosen < (int) parts.size() ? parts[chosen] : ""))
+    if (ImGui::BeginCombo("##o", shown.c_str()))
     {
         for (int i = 0; i < (int) parts.size(); i++)
         {
@@ -2720,6 +2833,8 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
     for (int i = 0; i < card.count; i++)
     {
         const Item& item = card.items[i];
+        if (strcmp(item.id, "pve-direct") == 0 && !WithoutOptiScaler())
+            continue;
         if (item.type == 'b' && !debug)
         {
             buttons = true;
@@ -2863,6 +2978,7 @@ static const std::vector<Entry>& Index()
     static const Basic basic[] = {
         { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
         { TabPicture, "up", "Upscaler", "What does the enlarging", "fsr dlss xess" },
+        { TabPicture, "in", "Upscaler Input", "What our mod hands over to OptiScaler", "fsr dlss xess" },
         { TabPicture, "sharp", "Sharpness", "0 is none", "sharpen blurry" },
         { TabPicture, "edges", "Texture filtering", "Calmer shimmers less", "shimmer flicker mipmap" },
         { TabPicture, "Features:FOV", "Field of view", "How wide you see", "fov" },
@@ -3200,7 +3316,7 @@ static void DrawSubBar(ImDrawList* draw, ImVec2 at)
           "Settings count from the next game start. Hiring counts from the next raid, orders at once." },
         { "What is on your screen in a raid.", "Only on this PC." },
         { "For testing.", "With others in the raid, only the host should use these." },
-        { "This menu.", "" },
+        { "Keys, look and credits.", "" },
     };
     const bool searching = menu.query[0] != 0;
     const char* lead = searching ? "Finding a setting." : about[menu.tab].first;
@@ -3301,7 +3417,9 @@ static void DrawRail()
             canvas.y += u(12);
             canvas.y += Ui::Text(canvas.draw, { canvas.x + u(18), canvas.y }, C().flare, group, 15).y + u(3);
         }
-        const float height = Ui::Measure(page.name, 19).y + u(10);
+        // A long name wraps rather than being cut
+        const float room = width - u(42);
+        const float height = Ui::Measure(page.name, 19, Weight::Regular, room).y + u(10);
         ImGui::PushID(page.id);
         const auto hit = Ui::Area("rail", { canvas.x, canvas.y }, { width, height });
         ImGui::PopID();
@@ -3311,8 +3429,8 @@ static void DrawRail()
             Ui::Box(canvas.draw, { canvas.x, canvas.y }, { width, height }, C().on);
             canvas.draw->AddRectFilled({ canvas.x, canvas.y }, { canvas.x + u(4), canvas.y + height }, C().flare);
         }
-        Ui::TextCut(canvas.draw, { canvas.x + u(18), canvas.y + u(5) }, width - u(42),
-                    on || hit.hovered ? C().bone : C().dim, page.name, 19);
+        Ui::Text(canvas.draw, { canvas.x + u(18), canvas.y + u(5) }, on || hit.hovered ? C().bone : C().dim, page.name,
+                 19, Weight::Regular, room);
         if (const int changed = ChangedOn(page); changed > 0)
         {
             const auto number = std::to_string(changed);
@@ -3361,23 +3479,23 @@ static constexpr BoxCard kBoxCards[] = {
     { "mipmap", "textures", "Mipmap bias" },
     { "mipmap", "textures", "Mipmap calculator" },
     { "anisotropy", "textures", "Anisotropic filtering" },
-    { "init_flags", "fixes", "Init flags" },
+    { "init_flags", "fixes", "Init Flags" },
     { "init_flags", "fixes", "Reactive mask" },
-    { "fsr_common", "fixes", "FSR common settings" },
-    { "fsr_common", "fixes", "FoV and camera" },
-    { "upscaler_inputs", "inputs", "Upscaler inputs" },
-    { "spoofing", "inputs", "Spoofing and hooks" },
+    { "fsr_common", "fixes", "FSR Common Settings" },
+    { "fsr_common", "fixes", "FoV & Camera Values" },
+    { "upscaler_inputs", "inputs", "Upscaler Inputs" },
+    { "spoofing", "inputs", "Spoofing" },
     { "plugins", "inputs", "Startup" },
     { "shaders_limits", "inputs", "Shaders" },
-    { "barriers", "barriers", "Resource barriers" },
-    { "root_signatures", "barriers", "Root signatures" },
+    { "barriers", "barriers", "Resource Barriers" },
+    { "root_signatures", "barriers", "Root Signatures" },
     { "menu_scale", "menu", "Size" },
     { "theme", "menu", "Theme and color" },
     { "fps_overlay", "overlay", nullptr },
     { "fps_overlay", "look", nullptr },
     { "keybinds", "menu", "Keys" },
-    { "active_quirks", "inputs", "Active quirks" },
-    { "loaded_asi_plugins", "inputs", "Loaded ASI plugins" },
+    { "active_quirks", "inputs", "Active Quirks" },
+    { "loaded_asi_plugins", "inputs", "Loaded ASI Plugins" },
     { "status_system", "status", "System" },
     { "status_detected", "status", "Detected" },
     { "status_hooks", "status", "Hooks" },
@@ -3425,7 +3543,7 @@ static void DrawPicked(Canvas& canvas)
     if (!drawn)
     {
         Paragraph(canvas,
-                  picked.options.empty() ? "Nothing picked yet, choose the boxes below"
+                  picked.options.empty() ? "Nothing picked yet, tick the boxes above"
                                          : "None of the picked boxes are available right now",
                   C().dim, 16);
         canvas.y += u(8);
@@ -3442,14 +3560,15 @@ static void DrawAdvanced(const Page& page)
     Paragraph(canvas, page.name, C().bone, 23, Weight::SemiBold);
     Paragraph(canvas, page.about, C().dim, 16);
     canvas.y += u(8);
-    if (strcmp(page.id, "custom") == 0)
-        DrawPicked(canvas);
     for (int c = 0; c < page.count; c++)
     {
         ImGui::PushID(c);
         DrawCard(canvas, page.cards[c], false);
         ImGui::PopID();
     }
+    // The ticked boxes come under the list they are ticked in
+    if (strcmp(page.id, "custom") == 0)
+        DrawPicked(canvas);
     End(canvas, 22);
 }
 
@@ -3528,6 +3647,7 @@ static void ResetBasic()
     {
     case TabPicture:
         PickQuality(1);
+        SetFeed(0);
         config->OverrideSharpness.reset();
         config->Sharpness.reset();
         SetEdges(0);

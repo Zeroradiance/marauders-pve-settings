@@ -40,8 +40,10 @@ struct Host
     bool intel = false;
     bool drawing = false; // An upscaler is at work now
     const char* upscalerName = "";
-    const char* drawsAt = ""; // The size the game draws
-    const char* shownAt = ""; // Draws at -> shown at
+    const char* drawsAt = "";   // The size the game draws
+    const char* shownAt = "";   // Draws at -> shown at
+    const char* fsr4Model = ""; // The FSR 4 network FFX runs, empty while that is not known
+    int fsr4Preset = -1;        // The FSR 4 preset in use, -1 while that is not known
     float upscalerMs = -1.0f;
     double nowMs = 0.0;
     double frameMs = 0.0;

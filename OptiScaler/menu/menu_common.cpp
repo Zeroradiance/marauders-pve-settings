@@ -12302,6 +12302,36 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
     if (host.drawing)
     {
         upscalerName = NameWithVersion(feature);
+
+        // Which FSR 4 is really running: the network FFX chose and the preset its model was made with, asked as
+        // OptiScaler's own menu asks them. Left out where it can't be told.
+        const auto backend = feature->GetUpscalerType();
+        if (feature->Version().major >= 4 && (backend == Upscaler::FFX || backend == Upscaler::FFX_on12))
+        {
+            const auto customName = CustomProviders::Selected(state.api, backend);
+            const auto custom = SelectedCustomFfx(customName, backend, state.api);
+            HMODULE module = nullptr;
+            const int index = config->FfxUpscalerIndex.value_or_default();
+            if (custom != nullptr)
+                module = custom->module.dll;
+            else if (auto versions = GetFfxVersionList(backend, state.api);
+                     versions == &state.ffxUpscalerVersionsDx12 && index >= 0 && index < (int) versions->ids.size())
+                module = FfxApiProxy::UpscalerModule(versions->ids[index]);
+
+            if (auto model = FSR4Models::ActiveModel(module))
+            {
+                host.fsr4Model = FSR4Models::Name(*model);
+                upscalerName += std::string(" ") + host.fsr4Model;
+            }
+            const bool hooked =
+                custom != nullptr ? FSR4Presets::IsModuleHooked(module) : FSR4Presets::IsAnyModuleHooked();
+            if (hooked && state.currentFsr4Preset.has_value())
+            {
+                host.fsr4Preset = (int) state.currentFsr4Preset.value();
+                upscalerName += StrFmt(", preset %d", host.fsr4Preset);
+            }
+        }
+
         drawsAt = StrFmt("%ux%u", feature->RenderWidth(), feature->RenderHeight());
         shownAt = drawsAt + StrFmt(" -> %ux%u", feature->TargetWidth(), feature->TargetHeight());
         host.upscalerName = upscalerName.c_str();
