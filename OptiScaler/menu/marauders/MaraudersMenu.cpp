@@ -1605,8 +1605,8 @@ static void DrawPicture(Canvas& canvas)
         // DLSS is listed, never to be picked, so nobody wonders where it went
         const auto at = Row_(canvas,
                              { "own", "Upscaler",
-                               "Which built-in upscaler enlarges the picture. DLSS is not one: it is under OptiScaler, "
-                               "for NVIDIA RTX cards" },
+                               "Which built-in upscaler enlarges the picture. DLSS is under OptiScaler, for NVIDIA "
+                               "cards. DLSSG is not an upscaler: it is frame generation, under Frame rate" },
                              u(42));
         if (const int own = Choices(at, "own", { "Off", "FSR 2.3", "FSR 3.1", "FSR 4", "FSR 4 small", "XeSS", "DLSS" },
                                     DirectIndex() + 1, 1u << 6);
@@ -1624,8 +1624,10 @@ static void DrawPicture(Canvas& canvas)
         {
             RowSpec spec {
                 "up", "Upscaler",
-                host->rtx ? "Which of OptiScaler's upscalers enlarges the picture"
-                          : "Which of OptiScaler's upscalers enlarges the picture. DLSS needs an NVIDIA RTX card"
+                host->rtx ? "Which of OptiScaler's upscalers enlarges the picture. DLSSG is frame generation, under "
+                            "Frame rate"
+                          : "Which of OptiScaler's upscalers enlarges the picture. DLSS needs an NVIDIA RTX card. "
+                            "DLSSG is frame generation, under Frame rate"
             };
             if (host->nowMs < menu.refusedUntil)
                 spec.why = "This PC can't run that one";
