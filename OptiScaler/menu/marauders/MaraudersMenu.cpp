@@ -714,7 +714,7 @@ static const char* MissingText(const std::string& name)
         { "dx12", "Only under DirectX 12" },
         { "dx12own", "Only under DirectX 12" },
         { "otherinput", "No effect: our mod talks to OptiScaler as DLSS" },
-        { "hull", "Needs Look: Hull plate" },
+        { "hull", "Needs Theme: Hull plate" },
     };
     for (const auto& [key, text] : texts)
         if (name == key)
@@ -1881,7 +1881,7 @@ static void DrawRaid(Canvas& canvas)
 static void LookRow(Canvas& canvas, const char* id, const char* under)
 {
     const Item& item = ById("maplook");
-    const auto at = Row_(canvas, { id, "Look", under, nullptr, nullptr, nullptr, &item }, u(42));
+    const auto at = Row_(canvas, { id, "Theme", under, nullptr, nullptr, nullptr, &item }, u(42));
     if (const int look =
             Choices(at, id, { "Hull plate", "Field chart", "Helm scope" }, Choice(item), 0, !store.Found());
         look >= 0)
@@ -3026,7 +3026,7 @@ static const std::vector<Entry>& Index()
         { TabCrew, "hire", "Looking for work", "Hire a crewmate", "recruit" },
         { TabCrew, "crew-orders", "Orders", "Hold, follow, go there", "order h g" },
         { TabMap, "Features:MINIMAP", "Minimap and full map", "", "" },
-        { TabMap, "maplook", "Look", "", "theme hull chart scope" },
+        { TabMap, "maplook", "Theme", "", "theme hull chart scope" },
         { TabMap, "mapsize", "Small map size", "", "" },
         { TabMap, "Features:CREW_HUD", "Crew monitors", "", "health" },
         { TabMap, "Features:HINTS", "First-time hints", "", "" },
@@ -3200,7 +3200,7 @@ static const char* const* ModeNames(int tab, int& count)
 {
     static const char* usual[] = { "Basic", "Advanced" };
     static const char* debug[] = { "Test tools", "Fault finding" };
-    static const char* own[] = { "Keys and look", "Advanced", "Credits" };
+    static const char* own[] = { "Keys and theme", "Advanced", "Credits" };
     count = tab == TabMenu ? 3 : 2;
     return tab == TabDebug ? debug : tab == TabMenu ? own : usual;
 }
@@ -3338,7 +3338,7 @@ static void DrawSubBar(ImDrawList* draw, ImVec2 at)
           "Settings count from the next game start. Hiring counts from the next raid, orders at once." },
         { "What is on your screen in a raid.", "Only on this PC." },
         { "For testing.", "With others in the raid, only the host should use these." },
-        { "Keys, look and credits.", "" },
+        { "Keys, theme and credits.", "" },
     };
     const bool searching = menu.query[0] != 0;
     const char* lead = searching ? "Finding a setting." : about[menu.tab].first;
