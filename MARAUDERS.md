@@ -46,6 +46,10 @@ paragraph here (the launcher reads it).
 **Newer library files:** the launcher takes them from one fixed OptiScaler release: `BASE` in
 `crates/pve-app/src/optiscaler.rs` of Marauders PvE. Move it only after trying that release with our build.
 
+Every Advanced setting with its help text is in [MARAUDERS-SETTINGS.md](MARAUDERS-SETTINGS.md); after changing
+`menu/marauders/Settings.inl`, run `python3 tools/marauders-settings.py`. How the menu, the launcher and the upscaler fit
+together is written up in the `docs/` folder of [Marauders PvE](https://github.com/Zeroradiance/Marauders-PvE/tree/rust-rewrite/docs).
+
 ## Font
 
 The menu's font is Open Sans Condensed, under the SIL Open Font License
