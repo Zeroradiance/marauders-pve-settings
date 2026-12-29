@@ -302,12 +302,14 @@ static bool FramesOn()
 
 static int FrameMaker() { return FramesOn() ? (int) Config::Instance()->FGOutput.value_or_default() : 0; }
 
-// XeFG makes no frames in exclusive full screen, so the game is held borderless while it is the one at work
+// XeFG makes no frames in exclusive full screen, and as the input it leaves the screen black, so the game is held
+// borderless while XeFG is at either end
 static void HoldBorderless()
 {
     static bool held = false;
     auto config = Config::Instance();
-    const bool wanted = FramesOn() && config->FGOutput.value_or_default() == FGOutput::XeFG;
+    const bool wanted = FramesOn() && (config->FGOutput.value_or_default() == FGOutput::XeFG ||
+                                       config->FGInput.value_or_default() == FGInput::XeFG);
     if (wanted && !config->FGXeFGForceBorderless.value_or_default())
     {
         config->FGXeFGForceBorderless = true;
