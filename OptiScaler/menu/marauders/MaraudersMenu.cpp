@@ -1917,7 +1917,7 @@ static void DrawMap(Canvas& canvas)
 
     SwitchRow(canvas, "Features:MINIMAP", "Minimap and full map", "");
     LookRow(canvas, "maplook", "The maps, the mine board, Crew Health and this menu");
-    SliderRow(canvas, "mapsize", "Small map size", "", nullptr, nullptr, !map, why);
+    SliderRow(canvas, "mapsize", "Mini Map size", "", nullptr, nullptr, !map, why);
     SliderRow(canvas, "mapsolid", "Transparency", "Higher is more see-through", nullptr, nullptr, !map, why);
     SwitchRow(canvas, "mapminimal", "Minimal Mini Map", "No frame: only the plan, the way and your tasks as words",
               nullptr, !map, why);
@@ -3047,7 +3047,7 @@ static const std::vector<Entry>& Index()
         { TabCrew, "crew-orders", "Orders", "Hold, follow, go there", "order h g" },
         { TabMap, "Features:MINIMAP", "Minimap and full map", "", "" },
         { TabMap, "maplook", "Theme", "", "theme hull chart scope" },
-        { TabMap, "mapsize", "Small map size", "", "" },
+        { TabMap, "mapsize", "Mini Map size", "", "" },
         { TabMap, "Features:CREW_HUD", "Crew Health", "", "health" },
         { TabMap, "Features:HINTS", "First-time hints", "", "" },
         { TabMap, "Features:DEATH_SCREEN", "Death screen", "", "" },

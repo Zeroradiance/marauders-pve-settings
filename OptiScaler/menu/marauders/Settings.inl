@@ -296,7 +296,7 @@ static const Row row_263 = { "maplook", "Theme", "", 'o', Keep::File, "config/ma
 static const Row row_264 = { "mapsource", "Floor plans", "", 'o', Keep::File, "config/map_source.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "New|Ahtu|Game", "maps|ahtu|scan", When::Now };
 static const Row row_265 = { "maplight", "Objective Marker", "", 'o', Keep::File, "config/map_light.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "Neon tube|Cold cathode|Caged lamp|Alarm beacon", "tube|cathode|bulkhead|beacon", When::Now };
 static const Row row_266 = { "mapsolid", "Transparency", "", 's', Keep::File, "config/map_solid.txt", 30.0f, 100.0f, 5.0f, 100.0f, "%.0f%%", "", 0.0f, "", "", When::Now };
-static const Row row_267 = { "mapsize", "Small map size", "", 's', Keep::File, "config/map_size.txt", 60.0f, 160.0f, 5.0f, 100.0f, "%.0f%%", "", 0.0f, "", "", When::Now };
+static const Row row_267 = { "mapsize", "Mini Map size", "", 's', Keep::File, "config/map_size.txt", 60.0f, 160.0f, 5.0f, 100.0f, "%.0f%%", "", 0.0f, "", "", When::Now };
 static const Row row_268 = { "mapminimal", "Minimal Mini Map", "", 'c', Keep::File, "config/map_minimal.txt", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", 0.0f, "", "", When::Now };
 static const Row row_269 = { "Features:MAP_TASKS", "Tasks and Location", "", 'c', Keep::Tuning, "Features:MAP_TASKS", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
 static const Row row_270 = { "Features:MAP_KILLS", "Where your kills fell", "", 'c', Keep::Tuning, "Features:MAP_KILLS", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Now };
@@ -1430,19 +1430,19 @@ static const Item items_map_0[] = {
     { "mapsolid", 's', "Transparency", "Higher is more see-through", "", 30.0f, 100.0f, 5.0f, 100.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_266, nullptr, nullptr, 0, false },
 };
 static const Item items_map_1[] = {
-    { "mapsize", 's', "Small map size", "How large the small map is", "", 60.0f, 160.0f, 5.0f, 100.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_267, nullptr, nullptr, 0, false },
+    { "mapsize", 's', "Mini Map size", "How large the mini map is", "", 60.0f, 160.0f, 5.0f, 100.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_267, nullptr, nullptr, 0, false },
     { "mapminimal", 'c', "Minimal Mini Map", "No frame: the plan, the way, and your tasks as words", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_268, nullptr, nullptr, 0, false },
 };
 static const Card cards_map[] = {
     { "Both", "", "", items_map_0, (int) std::size(items_map_0) },
-    { "Small map", "", "", items_map_1, (int) std::size(items_map_1) },
+    { "Mini Map", "", "", items_map_1, (int) std::size(items_map_1) },
 };
 static const Item items_marks_0[] = {
     { "Features:MAP_TASKS", 'c', "Tasks and Location", "The next step of your contracts and the way to it", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_269, nullptr, nullptr, 0, false },
     { "Features:MAP_KILLS", 'c', "Where your kills fell", "A mark where each one fell", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_270, nullptr, nullptr, 0, false },
     { "Features:MAP_DROPS", 'c', "Where you dropped things", "A mark on things you left", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_271, nullptr, nullptr, 0, false },
     { "Features:MAP_DOORS", 'c', "Locked doors", "A lock on doors that need a key card, a blowtorch or a hack, gone once open", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_272, nullptr, nullptr, 0, false },
-    { "Features:MAP_CREW", 'c', "Your crewmates", "Shows them on the small map", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_273, nullptr, nullptr, 0, false },
+    { "Features:MAP_CREW", 'c', "Your crewmates", "Shows them on the mini map", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_273, nullptr, nullptr, 0, false },
 };
 static const Item items_marks_1[] = {
     { "layer-rooms", 'c', "Rooms", "Names of the rooms", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_274, nullptr, nullptr, 0, false },
@@ -1462,11 +1462,11 @@ static const Item items_marks_1[] = {
     { "layer-kills", 'c', "Kills, drops", "Your kills, and things you dropped", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_288, nullptr, nullptr, 0, false },
 };
 static const Card cards_marks[] = {
-    { "Small map", "", "", items_marks_0, (int) std::size(items_marks_0) },
+    { "Mini Map", "", "", items_marks_0, (int) std::size(items_marks_0) },
     { "Full map", "", "", items_marks_1, (int) std::size(items_marks_1) },
 };
 static const Item items_monitors_0[] = {
-    { "Features:CREW_HUD", 'c', "Crew Health", "A heart monitor with name and health for each crewmate, under the small map", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_289, nullptr, nullptr, 0, false },
+    { "Features:CREW_HUD", 'c', "Crew Health", "A heart monitor with name and health for each crewmate, under the mini map", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_289, nullptr, nullptr, 0, false },
     { "crewsize", 's', "Size", "How large the monitors are", "", 60.0f, 160.0f, 5.0f, 100.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_290, nullptr, nullptr, 0, false },
     { "crewsolid", 's', "Transparency", "Higher is more see-through", "", 30.0f, 100.0f, 5.0f, 100.0f, "%.0f%%", "", "", 0.0f, "", nullptr, &row_291, nullptr, nullptr, 0, false },
     { "crewminimal", 'c', "Minimal crew health", "A name and a heart trace, no plate", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_292, nullptr, nullptr, 0, false },
@@ -1739,9 +1739,9 @@ static const Page kPages[] = {
     { "crew", "fight", "How they fight", "Your crew", "How your crewmates behave and how good they are.", cards_fight, (int) std::size(cards_fight) },
     { "crew", "gunner", "Your gunner", "Your crew", "The one who works your turrets.", cards_gunner, (int) std::size(cards_gunner) },
     { "crew", "ship", "Your ship", "Your ship", "The Rustbucket you fly.", cards_ship, (int) std::size(cards_ship) },
-    { "map", "map", "Map", "Map", "The small map and the full one.", cards_map, (int) std::size(cards_map) },
+    { "map", "map", "Map", "Map", "The mini map and the full one.", cards_map, (int) std::size(cards_map) },
     { "map", "marks", "Marks and layers", "Map", "What is drawn on the maps.", cards_marks, (int) std::size(cards_marks) },
-    { "map", "monitors", "Crew Health", "HUD", "The heart monitors under the small map.", cards_monitors, (int) std::size(cards_monitors) },
+    { "map", "monitors", "Crew Health", "HUD", "The heart monitors under the mini map.", cards_monitors, (int) std::size(cards_monitors) },
     { "map", "words", "Hints, lore and death screen", "HUD", "Hints, lore lines and the death screen. Our mod adds these.", cards_words, (int) std::size(cards_words) },
     { "map", "lobby", "Lobby", "HUD", "What our mod adds in the lobby.", cards_lobby, (int) std::size(cards_lobby) },
     { "menu", "menu", "Keys, colours", "System", "The keys, and the look OptiScaler uses for its messages and frame rate display.", cards_menu, (int) std::size(cards_menu) },
