@@ -3904,7 +3904,10 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
         part("Render", host->drawsAt);
     part("DirectX", host->dx12 ? "12" : "11");
     static const char* outputs[] = { "Off", "FSR", "DLSS", "XeFG", "Reprojection", "Flip Meter" };
-    part("Frame generation", outputs[std::clamp(host->fgRunning, 0, 5)]);
+    // Selected is not working: from the "Upscaler" input there are no frames unless OptiScaler is upscaling
+    const bool starved = host->fgRunning != 0 && (direct || !host->drawing) &&
+                         InputFor(config->FGOutput.value_or_default()) == FGInput::Upscaler;
+    part("Frame generation", starved ? "no frames" : outputs[std::clamp(host->fgRunning, 0, 5)]);
     snprintf(text, sizeof(text), "%.1f ms, %.0f fps", host->frameMs, host->fps);
     part("Frame", text);
     if (x + u(110) <= end)
