@@ -3679,12 +3679,14 @@ static void DrawPopup()
             title = "Delete " + menu.askedName + "?";
             words = "The saved set is gone for good. Your settings now stay as they are.";
             yes = "Delete it";
+            no = "Keep it";
         }
         else if (menu.popup == Popup::Dismiss)
         {
             title = "Let " + menu.askedName + " go?";
             words = "They leave your crew for good.";
             yes = "Let them go";
+            no = "Keep them";
         }
         else
         {
