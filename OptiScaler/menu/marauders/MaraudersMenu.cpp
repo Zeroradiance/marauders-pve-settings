@@ -1421,6 +1421,14 @@ static constexpr Quality kQualities[] = { { "Native AA", "native", 1.0f },
                                           { "Balanced", "balanced", 1.7f },
                                           { "Performance", "performance", 2.0f } };
 
+// The pixels the game draws along one side. Our mod asks it in whole percent and it rounds up (its main menu takes a
+// further hundredth off, which the strip below shows)
+static int Drawn(float full, float ratio)
+{
+    const int percent = std::clamp((int) std::lround(100.0f / ratio), 50, 100);
+    return ((int) full * percent + 99) / 100;
+}
+
 static void PickQuality(int index)
 {
     auto config = Config::Instance();
@@ -1553,8 +1561,8 @@ static void DrawPicture(Canvas& canvas)
     for (int i = 0; i < 4; i++)
     {
         names[i] = kQualities[i].name;
-        snprintf(sizes[i], sizeof(sizes[i]), "%.0fx%.0f", display.x / kQualities[i].ratio,
-                 display.y / kQualities[i].ratio);
+        snprintf(sizes[i], sizeof(sizes[i]), "%dx%d", Drawn(display.x, kQualities[i].ratio),
+                 Drawn(display.y, kQualities[i].ratio));
         subs[i] = sizes[i];
         if (!custom && !off && preset == kQualities[i].value)
             chosen = i;
@@ -1562,7 +1570,7 @@ static void DrawPicture(Canvas& canvas)
     names[4] = "Custom";
     float ratio = config->UpscaleRatioOverrideValue.value_or_default();
     if (config->UpscaleRatioOverrideEnabled.value_or_default())
-        snprintf(sizes[4], sizeof(sizes[4]), "%.0fx%.0f", display.x / ratio, display.y / ratio);
+        snprintf(sizes[4], sizeof(sizes[4]), "%dx%d", Drawn(display.x, ratio), Drawn(display.y, ratio));
     else
         snprintf(sizes[4], sizeof(sizes[4]), "Any size");
     subs[4] = sizes[4];

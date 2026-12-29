@@ -510,7 +510,7 @@ class Config
     CustomOptional<bool> ExtendedLimits { false };
     CustomOptional<bool> ShowFps { false };
     /// 0 Top Left, 1 Top Right, 2 Bottom Left, 3 Bottom Right
-    CustomOptional<FpsOverlayPos> FpsOverlayPosition { FpsOverlayPos_BottomCenter }; // the game uses both top sides
+    CustomOptional<FpsOverlayPos> FpsOverlayPosition { FpsOverlayPos_TopCenter }; // drawn below the game's top bar
     /// 0 Only FPS, 1 +Avg FPS & Upscaler info 2 +Frame Time,
     /// 3 +Upscaler Time, 4 +Frame Time Graph, 5 +Upscaler Time Graph
     /// 6 +Low latency timings, 7 Custom rows

@@ -3948,6 +3948,10 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
 
         overlayPosition.x = std::round(std::max(0.0f, io.DisplaySize.x - overlaySize.x) * alignX);
         overlayPosition.y = std::round(std::max(0.0f, freeHeight) * alignY);
+
+        // Marauders: its lobby tabs and the Space Gate countdown run along the top edge
+        if (position != FpsOverlayPos_Custom && alignY == 0.0f)
+            overlayPosition.y = std::round(io.DisplaySize.y * 0.055f);
     }
 }
 
