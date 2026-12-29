@@ -19,7 +19,7 @@ static const double values_14[] = { kAuto, 0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 
 static const double values_15[] = { 0, 1, 2, 3 };
 static const double values_16[] = { kAuto, 0, 1, 2, 3, 1000361000 };
 static const double values_17[] = { 1, 2, 3, 4, 5 };
-static const double values_18[] = { 1, 2, 8, 3, 6, 7 };
+static const double values_18[] = { 1, 2, 8, 3, 4, 6, 7 };
 static const double values_19[] = { 0, 1, 2, 3, 4, 5, 6 };
 static const double values_20[] = { 0, kAuto, 1, 2, 3 };
 static const double values_21[] = { 2, 4, 1, 0 };
@@ -692,7 +692,7 @@ static const Item items_latency_0[] = {
     { "7893", 'p', "Active input", "Where the timing comes from", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7897", 'p', "Active output", "What is cutting the delay now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7937", 'o', "Input", "Which timing to listen to", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Auto|FSR Anti-Lag 2.0|Reflex|XeLL|UeLowLatency", values_17, nullptr, nullptr, &Of<&Config::LowLatencyInput>::cfg, 0, false },
-    { "8021", 'o', "Output", "Which method cuts the delay", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Auto|LatencyFleX 1|LatencyFleX 2|FSR Anti-Lag 2.0|Reflex|FPS Limiter", values_18, nullptr, nullptr, &Of<&Config::LowLatencyOutput>::cfg, 0, false },
+    { "8021", 'o', "Output", "Which method cuts the delay", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Auto|LatencyFleX 1|LatencyFleX 2|FSR Anti-Lag 2.0|XeLL|Reflex|FPS Limiter", values_18, nullptr, nullptr, &Of<&Config::LowLatencyOutput>::cfg, 0, false },
     { "8065", 'o', "Force State", "Off, on, or as the game says", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Follow in-game|Force Disable|Force Enable", values_8, nullptr, nullptr, &Of<&Config::FN_ForceReflex>::cfg, 0, false },
     { "8057", 'o', "LatencyFleX 1 mode", "How hard LatencyFleX 1 pushes. Aggressive may stutter", "n:lfx1", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Conservative|Aggressive|Reflex ID", values_8, nullptr, nullptr, &Of<&Config::FN_LatencyFlex1Mode>::cfg, 0, false },
 };
