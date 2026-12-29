@@ -2138,7 +2138,9 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         text += Ui::Measure(note, 14, Weight::Regular, labelWidth).y;
     if (tagBelow)
         text += u(22);
-    const float height = std::max(item.type == 'I' ? u(62) : u(36), text + u(4));
+    float height = std::max(item.type == 'I' ? u(62) : u(36), text + u(4));
+    if (item.type == 'p' && held)
+        height = std::max(height, Ui::Measure(live.text.c_str(), 16, Weight::Regular, controlWidth).y + u(8));
     if (dry)
         return height;
 
@@ -2288,7 +2290,9 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
             shown = store.LastLine(item.row->key);
         else
             built = host->status && host->status(item.label, shown);
-        Ui::TextCut(draw, { cx, middle - u(11) }, controlWidth, built ? C().bone : C().off, shown.c_str(), 16);
+        const float down = Ui::Measure(shown.c_str(), 16, Weight::Regular, controlWidth).y;
+        Ui::Text(draw, { cx, middle - std::floor(down * 0.5f) }, built ? C().bone : C().off, shown.c_str(), 16,
+                 Weight::Regular, controlWidth);
         break;
     }
     case 'f':
@@ -2530,6 +2534,24 @@ static void DrawHudless(Canvas& canvas, const Card& card, bool dead)
     }
 }
 
+// Lists OptiScaler fills, a line each
+static void DrawLines(Canvas& canvas, const Card& card, bool dead)
+{
+    for (int i = 0; i < card.count; i++)
+    {
+        const Item& item = card.items[i];
+        Live live;
+        if (!IsLive(item, live))
+            continue;
+        Paragraph(canvas, item.label, dead ? C().off : C().bone, 17);
+        if (live.options.empty())
+            Paragraph(canvas, "None", C().dim, 15);
+        for (const auto& line : live.options)
+            Paragraph(canvas, line.c_str(), C().dim, 15);
+        canvas.y += u(6);
+    }
+}
+
 // A box of a page: a line, its title, its settings in two columns, its buttons at the foot
 static void DrawCard(Canvas& canvas, const Card& card, bool debug)
 {
@@ -2565,6 +2587,13 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
     if (strcmp(card.kind, "hudless") == 0)
     {
         DrawHudless(canvas, card, dead);
+        canvas.y += u(14);
+        return;
+    }
+
+    if (strcmp(card.kind, "lines") == 0)
+    {
+        DrawLines(canvas, card, dead);
         canvas.y += u(14);
         return;
     }

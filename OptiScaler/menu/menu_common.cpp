@@ -7779,6 +7779,47 @@ void MenuCommon::RenderFsrCommonSettings(RenderMenuContext& ctx)
     }
 }
 
+static std::string FpsLimitMethod(const State& state)
+{
+    std::string currentMethod;
+    const LowLatencyMode activeOutput = InputCommon::active_output();
+
+    // The Reflex output limits through the driver's Reflex
+    if (state.reflexLimitsFps)
+    {
+        currentMethod = "Reflex";
+    }
+    else if (InputCommon::can_limit_fps())
+    {
+        // The game's XeFG with its own XeLL
+        if (InputXeLL::IsNative())
+            currentMethod = "Game's XeLL";
+        else if (activeOutput == LowLatencyMode::AntiLag2)
+            currentMethod = "FSR Anti-Lag 2.0";
+        else if (activeOutput == LowLatencyMode::LatencyFlex1)
+            currentMethod = "LatencyFleX 1";
+        else if (activeOutput == LowLatencyMode::AntiLagVk)
+            currentMethod = "Vulkan AntiLag";
+        else if (activeOutput == LowLatencyMode::Reflex)
+            currentMethod = "Reflex";
+        else if (activeOutput == LowLatencyMode::FpsLimiter)
+            currentMethod = "FPS Limiter";
+        else if (activeOutput == LowLatencyMode::LatencyFlex2)
+            currentMethod = "LatencyFleX 2";
+        else
+            currentMethod = "XeLL";
+    }
+    else
+    {
+        currentMethod = "Fallback";
+    }
+
+    if (state.rtssReflexInjection)
+        currentMethod.append(" (RTSS)");
+
+    return currentMethod;
+}
+
 void MenuCommon::RenderFramerateSettings(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -7791,41 +7832,8 @@ void MenuCommon::RenderFramerateSettings(RenderMenuContext& ctx)
         SeparatorWithHelpMarker(
             "Framerate", "Uses Reflex when possible\nOn AMD/Intel cards, you can use Fakenvapi to substitute Reflex");
 
-        static std::string currentMethod {};
         const LowLatencyMode activeOutput = InputCommon::active_output();
-
-        // The Reflex output limits through the driver's Reflex
-        if (state.reflexLimitsFps)
-        {
-            currentMethod = "Reflex";
-        }
-        else if (InputCommon::can_limit_fps())
-        {
-            // The game's XeFG with its own XeLL
-            if (InputXeLL::IsNative())
-                currentMethod = "Game's XeLL";
-            else if (activeOutput == LowLatencyMode::AntiLag2)
-                currentMethod = "FSR Anti-Lag 2.0";
-            else if (activeOutput == LowLatencyMode::LatencyFlex1)
-                currentMethod = "LatencyFleX 1";
-            else if (activeOutput == LowLatencyMode::AntiLagVk)
-                currentMethod = "Vulkan AntiLag";
-            else if (activeOutput == LowLatencyMode::Reflex)
-                currentMethod = "Reflex";
-            else if (activeOutput == LowLatencyMode::FpsLimiter)
-                currentMethod = "FPS Limiter";
-            else if (activeOutput == LowLatencyMode::LatencyFlex2)
-                currentMethod = "LatencyFleX 2";
-            else
-                currentMethod = "XeLL";
-        }
-        else
-        {
-            currentMethod = "Fallback";
-        }
-
-        if (state.rtssReflexInjection)
-            currentMethod.append(" (RTSS)");
+        const std::string currentMethod = FpsLimitMethod(state);
 
         ImGui::Text("Current method: %s", currentMethod.c_str());
 
@@ -7904,6 +7912,29 @@ template <typename T> std::string GetMenuOptionLabel(const std::vector<MenuOptio
     return "Unknown";
 }
 
+static std::vector<MenuOption<LowLatencyInput>> lowLatencyInput = {
+    { LowLatencyInput::None, "None" },
+    { LowLatencyInput::Auto, "Default" },
+    { LowLatencyInput::AntiLag2, "FSR Anti-Lag 2.0" },
+    { LowLatencyInput::Reflex, "Reflex" },
+    { LowLatencyInput::XeLL, "XeLL" },
+    { LowLatencyInput::UeLowLatency, "UeLowLatency" },
+    { LowLatencyInput::OptiScaler, "OptiScaler" },
+};
+
+// In the order they are shown, not the enum's: its values are saved in the ini
+static std::vector<MenuOption<LowLatencyMode>> lowLatencyOutput = {
+    { LowLatencyMode::None, "None" },
+    { LowLatencyMode::Auto, "Auto" },
+    { LowLatencyMode::LatencyFlex1, "LatencyFleX 1" },
+    { LowLatencyMode::LatencyFlex2, "LatencyFleX 2" },
+    { LowLatencyMode::AntiLag2, "FSR Anti-Lag 2.0" },
+    { LowLatencyMode::XeLL, "XeLL" },
+    { LowLatencyMode::AntiLagVk, "AntiLag Vk" },
+    { LowLatencyMode::Reflex, "Reflex" },
+    { LowLatencyMode::FpsLimiter, "FPS Limiter", "Only limits the FPS" },
+};
+
 void MenuCommon::RenderLowLatencySettings(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -7911,29 +7942,6 @@ void MenuCommon::RenderLowLatencySettings(RenderMenuContext& ctx)
 
     // Low Latency ---------------------------
     SectionTitle("Low Latency");
-
-    static std::vector<MenuOption<LowLatencyInput>> lowLatencyInput = {
-        { LowLatencyInput::None, "None" },
-        { LowLatencyInput::Auto, "Default" },
-        { LowLatencyInput::AntiLag2, "FSR Anti-Lag 2.0" },
-        { LowLatencyInput::Reflex, "Reflex" },
-        { LowLatencyInput::XeLL, "XeLL" },
-        { LowLatencyInput::UeLowLatency, "UeLowLatency" },
-        { LowLatencyInput::OptiScaler, "OptiScaler" },
-    };
-
-    // In the order they are shown, not the enum's: its values are saved in the ini
-    static std::vector<MenuOption<LowLatencyMode>> lowLatencyOutput = {
-        { LowLatencyMode::None, "None" },
-        { LowLatencyMode::Auto, "Auto" },
-        { LowLatencyMode::LatencyFlex1, "LatencyFleX 1" },
-        { LowLatencyMode::LatencyFlex2, "LatencyFleX 2" },
-        { LowLatencyMode::AntiLag2, "FSR Anti-Lag 2.0" },
-        { LowLatencyMode::XeLL, "XeLL" },
-        { LowLatencyMode::AntiLagVk, "AntiLag Vk" },
-        { LowLatencyMode::Reflex, "Reflex" },
-        { LowLatencyMode::FpsLimiter, "FPS Limiter", "Only limits the FPS" },
-    };
 
     auto outputOption = [](LowLatencyMode mode) -> MenuOption<LowLatencyMode>&
     { return *std::ranges::find(lowLatencyOutput, mode, &MenuOption<LowLatencyMode>::value); };

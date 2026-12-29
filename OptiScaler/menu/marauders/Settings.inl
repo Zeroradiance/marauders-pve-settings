@@ -638,8 +638,8 @@ static const Card cards_inputs[] = {
     { "Spoofing and hooks", "", "", items_inputs_1, (int) std::size(items_inputs_1) },
     { "Startup", "", "", items_inputs_2, (int) std::size(items_inputs_2) },
     { "Shaders", "", "", items_inputs_3, (int) std::size(items_inputs_3) },
-    { "Active quirks", "", "", items_inputs_4, (int) std::size(items_inputs_4) },
-    { "Loaded ASI plugins", "", "", items_inputs_5, (int) std::size(items_inputs_5) },
+    { "Active quirks", "", "lines", items_inputs_4, (int) std::size(items_inputs_4) },
+    { "Loaded ASI plugins", "", "lines", items_inputs_5, (int) std::size(items_inputs_5) },
 };
 static const Item items_barriers_0[] = {
     { "9132", 'o', "Color", "State of the colour picture. Leave on AUTO", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "AUTO|COMMON|VERTEX_AND_CONSTANT_BUFFER|INDEX_BUFFER|RENDER_TARGET|UNORDERED_ACCESS|DEPTH_WRITE|DEPTH_READ|NON_PIXEL_SHADER_RESOURCE|PIXEL_SHADER_RESOURCE|STREAM_OUT|INDIRECT_ARGUMENT|COPY_DEST|COPY_SOURCE|RESOLVE_DEST|RESOLVE_SOURCE|RAYTRACING_ACCELERATION_STRUCTURE|SHADING_RATE_SOURCE|GENERIC_READ|ALL_SHADER_RESOURCE|PRESENT|PREDICATION|VIDEO_DECODE_READ|VIDEO_DECODE_WRITE|VIDEO_PROCESS_READ|VIDEO_PROCESS_WRITE|VIDEO_ENCODE_READ|VIDEO_ENCODE_WRITE", values_14, nullptr, nullptr, &Of<&Config::ColorResourceBarrier>::cfg, 0, false },
@@ -1640,7 +1640,7 @@ static const Item items_status_4[] = {
     { "10883", 'f', "V-Sync override", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_status_5[] = {
-    { "11641", 'p', "Upscaler #1, 2560x1440", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "11641", 'p', "Upscaler shaders", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "11663", 'p', "Extra shaders", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_status[] = {
@@ -1649,7 +1649,7 @@ static const Card cards_status[] = {
     { "Detected", "", "", items_status_2, (int) std::size(items_status_2) },
     { "Hooks", "", "", items_status_3, (int) std::size(items_status_3) },
     { "Init flags in use", "", "", items_status_4, (int) std::size(items_status_4) },
-    { "GPU time per shader", "", "", items_status_5, (int) std::size(items_status_5) },
+    { "GPU time per shader", "", "lines", items_status_5, (int) std::size(items_status_5) },
 };
 static const Item items_debug_0[] = {
     { "f9-god", 'c', "God mode", "You can't be hurt or tired. Stays on until you turn it off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },

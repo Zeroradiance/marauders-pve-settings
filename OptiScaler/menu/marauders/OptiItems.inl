@@ -62,6 +62,62 @@ static int OverlayPresetIndex(const std::string& id)
     return -1;
 }
 
+// The reprojection at work, however it is done
+static auto ActiveReprojection(const State& state)
+{
+    auto output = state.CurrentFG();
+    return output != nullptr && output->HasReprojection() ? output->GetReproject()
+                                                          : NvngxReprojection_Dx12::GetReproject();
+}
+
+static std::string ReprojectionState(const State& state)
+{
+    auto output = state.CurrentFG();
+    const bool own = output != nullptr && output->HasReprojection();
+    const auto reproject = ActiveReprojection(state);
+    const auto mode = reproject ? reproject->ActiveMode() : ReprojectionMode::Mouse;
+    const bool running = own ? output->IsActive() : NvngxReprojection_Dx12::IsRunning();
+    const bool following = own ? output->IsReprojectionActive() : NvngxReprojection_Dx12::IsReprojectionActive();
+
+    if (running && following)
+        return mode == ReprojectionMode::CameraRotation || mode == ReprojectionMode::CameraTranslation
+                   ? "Following the game camera"
+                   : "Following the mouse";
+    if (running && reproject && reproject->IsBypassed())
+        return Config::Instance()->ReprojectionSourceMode.value_or_default() == ReprojectionSource::Mouse
+                   ? "Paused, third person detected"
+                   : "Paused, the game camera doesn't come in time";
+    return "Not active";
+}
+
+static const std::vector<bool>& OverlayFontsThere()
+{
+    static const std::vector<bool> there = []()
+    {
+        std::vector<bool> exists;
+        for (const auto& [name, file] : overlayFonts)
+            exists.push_back(std::filesystem::exists(OverlayFontPath(file)));
+        return exists;
+    }();
+    return there;
+}
+
+// The rows of the FPS overlay in the order of OverlayRow
+static int OverlayRowIndex(const std::string& id)
+{
+    if (id == "9510")
+        return 0;
+    if (id.starts_with("9510-"))
+        return std::atoi(id.c_str() + 5) - 1;
+    return -1;
+}
+
+static std::vector<std::string> ProviderNames(const State& state)
+{
+    return CustomProviders::List(state.swapchainApi == API::Vulkan ? CustomProviders::Kind::FfxFgVk
+                                                                   : CustomProviders::Kind::FfxFg);
+}
+
 // The calculator starts from the screen's width, as OptiScaler's window does
 void MenuCommon::StartMipmapCalculator(RenderMenuContext& ctx)
 {
@@ -219,6 +275,213 @@ bool MenuCommon::ReadMaraudersItem(RenderMenuContext& ctx, const std::string& id
                                           GetDispatchString(info.captureInfo & 0xFF00).c_str(), info.usageCount));
             live.swatches.push_back(info.enabled ? 1 : 0);
         }
+        return true;
+    }
+
+    // Switches, lists and shown lines
+    auto value = [&live](double number, bool usable = true)
+    {
+        live.value = number;
+        live.usable = usable;
+        return true;
+    };
+    auto line = [&live](std::string words)
+    {
+        live.text = std::move(words);
+        return true;
+    };
+    const bool active = IsUpscalerActive(feature);
+
+    if (id == "4172")
+        return value(config->VulkanUseCopyForInputs.value_or_default());
+    if (id == "4176")
+        return value(config->VulkanUseCopyForOutput.value_or_default());
+    if (id == "4219")
+        return value(state.xessDebug);
+    if (id == "5522" || id == "6769")
+        return value(state.fgHudlessCompare);
+    if (id == "5990")
+        return value(state.fgOnlyGenerated);
+    if (id == "6690")
+        return value(config->FGReprojectionEnabled.value_or_default(), state.activeFgOutput != FGOutput::Reprojection);
+    if (id == "7148")
+        return value(state.fgCaptureResources, !state.fgResetCapturedResources);
+    if (id == "7157")
+        return value(state.fgOnlyUseCapturedResources, !state.fgResetCapturedResources);
+    if (id == "7526")
+        return value(state.dlssgDebugView);
+    if (id == "7530")
+        return value(state.dlssgInterpolatedOnly);
+    if (const int row = OverlayRowIndex(id); row >= 0)
+    {
+        bool shown = false;
+        for (const auto& entry : OverlayRows(config->FpsOverlayType.value_or_default()))
+            if (entry.row == row)
+                shown = entry.shown;
+        return value(shown);
+    }
+
+    if (id == "5360")
+    {
+        const auto names = ProviderNames(state);
+        const auto chosen = config->FSRFGProvider.value_or("");
+        live.options = { "Default" };
+        live.value = 0;
+        for (const auto& name : names)
+        {
+            if (_stricmp(chosen.c_str(), name.c_str()) == 0)
+                live.value = (double) live.options.size();
+            live.options.push_back(name);
+        }
+        live.usable = !names.empty();
+        live.note = "No other provider found";
+        return true;
+    }
+    if (id == "9709")
+    {
+        const auto chosen = config->FpsOverlayFont.value_or("");
+        live.options = { "Menu font" };
+        live.value = chosen.empty() ? 0 : -1;
+        for (size_t i = 0; i < std::size(overlayFonts); i++)
+        {
+            if (!OverlayFontsThere()[i])
+                continue;
+            if (_stricmp(overlayFonts[i].second, chosen.c_str()) == 0)
+                live.value = (double) live.options.size();
+            live.options.push_back(overlayFonts[i].first);
+        }
+        return true;
+    }
+
+    if (id == "8099")
+        return line(!active                       ? "-"
+                    : feature->Sharpness() > 0.0f ? StrFmt("%.3f", feature->Sharpness())
+                                                  : std::string("disabled"));
+    if (id == "10379")
+        return line(StrFmt("%.3f / %.3f", state.lastMipBias, state.lastMipBiasMax));
+    if (id == "7773")
+        return line(FpsLimitMethod(state));
+    if (id == "7824")
+        return line(refreshRate > 0 ? StrFmt("%.1f", CalculatedCap(refreshRate)) : std::string("-"));
+    if (id == "10251")
+        return line(state.vkGamePresentMode >= 0 ? VulkanHooks::PresentModeName(state.vkGamePresentMode) : "-");
+    if (id == "7893" || id == "7897")
+    {
+        LowLatencyInput input {};
+        LowLatencyMode output {};
+        InputCommon::get_currently_active(input, output);
+        return line(id == "7893" ? GetMenuOptionLabel(lowLatencyInput, input)
+                                 : GetMenuOptionLabel(lowLatencyOutput, output));
+    }
+    if (id == "xTheupscalersdataOptiFG")
+        return line(state.activeFgInput == FGInput::Upscaler ? "In use" : "Not in use");
+    if (id == "xFSRframegenerationinput")
+        return line(state.activeFgInput == FGInput::FSRFG || state.activeFgInput == FGInput::FSRFG30 ? "In use"
+                                                                                                     : "Not in use");
+    if (id == "xDLSSframegenerationinput")
+        return line(state.activeFgInput == FGInput::DLSSG || state.activeFgInput == FGInput::NvngxFG ? "In use"
+                                                                                                     : "Not in use");
+    if (id == "4793")
+    {
+        const bool dlssg = state.activeFgInput == FGInput::DLSSG || state.activeFgInput == FGInput::NvngxFG;
+        if (dlssg && !ReflexHooks::isReflexHooked())
+            return line("Reflex not hooked");
+        const auto generated = FGGeneratedFrames(state);
+        return line(generated.has_value() ? StrFmt("ON %dx", *generated + 1) : std::string("OFF"));
+    }
+    if (id == "6680")
+        return line(ReprojectionState(state));
+    if (id == "6586" || id == "6580")
+    {
+        auto flipMeter = dynamic_cast<FlipMeterFG_Dx12*>(state.CurrentFG());
+        auto swapChain = flipMeter != nullptr ? flipMeter->SwapChain() : nullptr;
+        if (swapChain == nullptr)
+            return line("-");
+        const auto status = swapChain->GetStatus();
+        if (id == "6580")
+            return line(status.metering ? StrFmt("%.1f ms", status.latencyMs) : std::string("-"));
+        if (status.metering)
+            return line(status.mode == AmdExtFlipMeterMode_FrameIndex ? "frame index mode" : "adaptive mode");
+        return line(status.generatedFrames != 0 ? "Off, only the game's frames are shown" : "-");
+    }
+    if (id == "6872")
+    {
+        const auto reproject = ActiveReprojection(state);
+        if (!reproject || !config->ReprojectionThirdPersonDetection.value_or_default())
+            return line("-");
+        const auto person = reproject->PersonState();
+        return line(person == persondetect::Person::Third   ? "third person"
+                    : person == persondetect::Person::First ? "first person"
+                                                            : "not sure yet");
+    }
+    if (id == "6951")
+    {
+        const auto camera = UeCamera::GetStatus();
+        switch (camera.state)
+        {
+        case UeCamera::State::Searching:
+        case UeCamera::State::Checking:
+            return line("looking for it");
+        case UeCamera::State::Active:
+            return line("in use");
+        case UeCamera::State::Disabled:
+            return line(StrFmt("not usable (%s)", camera.reason.c_str()));
+        default:
+            return line(StrFmt("off (%s)", camera.reason.c_str()));
+        }
+    }
+    if (id == "6984")
+    {
+        const auto scan = CameraScan::GetStatus();
+        switch (scan.state)
+        {
+        case CameraScan::State::Searching:
+            return line(StrFmt("looking (%s)", scan.detail.c_str()));
+        case CameraScan::State::Checking:
+            return line("found, checking it");
+        case CameraScan::State::Active:
+            return line("found, in use");
+        case CameraScan::State::Disabled:
+            return line(StrFmt("not found (%s)", scan.reason.c_str()));
+        default:
+            return line(StrFmt("off (%s)", scan.reason.c_str()));
+        }
+    }
+    if (id == "8699")
+    {
+        if (!active)
+            return line("-");
+        const float ratio = config->OutputScalingMultiplier.value_or_default();
+        return line(StrFmt("%s, %ux%u (%.2f)", config->OutputScalingEnabled.value_or_default() ? "ENABLED" : "DISABLED",
+                           (uint32_t) (feature->DisplayWidth() * ratio), (uint32_t) (feature->DisplayHeight() * ratio),
+                           (float) feature->DisplayWidth() * ratio / (float) feature->RenderWidth()));
+    }
+    if (id == "7714")
+        return line(StrFmt("Near: %.1f Far: %.1f", std::min(state.lastFsrCameraNear, 500000.0f),
+                           std::min(state.lastFsrCameraFar, 500000.0f)));
+
+    // Lists, a line each
+    if (id == "8993")
+    {
+        for (const auto& quirk : state.detectedQuirks)
+            live.options.push_back(quirk);
+        return true;
+    }
+    if (id == "9003")
+    {
+        live.options = ListedAsiPlugins(state);
+        return true;
+    }
+    if (id == "11641" || id == "11663")
+    {
+        std::vector<DetailedGpuTime> times;
+        {
+            std::lock_guard lock(state.frameTimeMutex);
+            times = state.detailedGpuTimes;
+        }
+        for (const auto& [name, time, inUpscalerTime, instance] : times)
+            if (inUpscalerTime == (id == "11641"))
+                live.options.push_back(StrFmt("%s  %.2f ms", name.c_str(), time));
         return true;
     }
 
@@ -500,4 +763,69 @@ void MenuCommon::WriteMaraudersItem(RenderMenuContext& ctx, const std::string& i
     }
     else if (id == "11994")
         state.clearCapturedHudlesses = true;
+    else if (id == "4172")
+        config->VulkanUseCopyForInputs = value >= 0.5;
+    else if (id == "4176")
+        config->VulkanUseCopyForOutput = value >= 0.5;
+    else if (id == "4219")
+        state.xessDebug = value >= 0.5;
+    else if (id == "5522" || id == "6769")
+        state.fgHudlessCompare = value >= 0.5;
+    else if (id == "5990")
+        state.fgOnlyGenerated = value >= 0.5;
+    else if (id == "6690")
+        config->FGReprojectionEnabled = value >= 0.5;
+    else if (id == "7148")
+    {
+        state.fgCaptureResources = value >= 0.5;
+        if (!state.fgCaptureResources)
+            config->FGHUDLimit = 1;
+        else
+            state.fgOnlyUseCapturedResources = false;
+    }
+    else if (id == "7157")
+    {
+        state.fgOnlyUseCapturedResources = value >= 0.5;
+        if (state.fgCaptureResources)
+        {
+            state.fgCaptureResources = false;
+            config->FGHUDLimit = 1;
+        }
+    }
+    else if (id == "7526")
+    {
+        state.dlssgDebugView = value >= 0.5;
+        Nvngx_FG::setDebugView(state.dlssgDebugView);
+    }
+    else if (id == "7530")
+    {
+        state.dlssgInterpolatedOnly = value >= 0.5;
+        Nvngx_FG::setInterpolatedOnly(state.dlssgInterpolatedOnly);
+    }
+    else if (const int row = OverlayRowIndex(id); row >= 0)
+    {
+        auto rows = OverlayRows(config->FpsOverlayType.value_or_default());
+        for (auto& entry : rows)
+            if (entry.row == row)
+                entry.shown = value >= 0.5;
+        SetOverlayRows(rows);
+    }
+    else if (id == "5360")
+    {
+        const auto names = ProviderNames(state);
+        const int index = (int) value - 1;
+        if (index >= 0 && index < (int) names.size())
+            config->FSRFGProvider = names[index];
+        else
+            config->FSRFGProvider.reset();
+    }
+    else if (id == "9709")
+    {
+        int left = (int) value;
+        if (left <= 0)
+            config->FpsOverlayFont.reset();
+        for (size_t i = 0; left > 0 && i < std::size(overlayFonts); i++)
+            if (OverlayFontsThere()[i] && --left == 0)
+                config->FpsOverlayFont = std::string(overlayFonts[i].second);
+    }
 }
