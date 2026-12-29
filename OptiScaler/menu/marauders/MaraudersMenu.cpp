@@ -2,6 +2,7 @@
 //
 // The design: seven tabs, each with a Basic page and named Advanced pages. Everything saves by itself.
 // Settings.inl holds what is on the Advanced pages, MenuUi the drawing.
+#include <fstream>
 #include "pch.h"
 #include "MaraudersMenu.h"
 #include "MenuData.h"
@@ -801,17 +802,52 @@ static void SetNumber(const Item& item, double value)
     After(item, change);
 }
 
+// The FG Input chosen, kept beside the game while frame generation is off and FGInput says none. The launcher reads and
+// writes the same note.
+static const std::pair<FGInput, const char*> kInputNames[] = { { FGInput::Upscaler, "upscaler" },
+                                                               { FGInput::DLSSG, "dlssg" },
+                                                               { FGInput::FSRFG, "fsrfg" },
+                                                               { FGInput::XeFG, "xefg" } };
+
+static std::filesystem::path InputNote() { return Util::ExePath().parent_path() / "frame_input.txt"; }
+
+static void KeepInput(FGInput input)
+{
+    for (const auto& known : kInputNames)
+        if (known.first == input)
+            std::ofstream(InputNote(), std::ios::trunc) << known.second;
+}
+
+// The one in use or last chosen; DLSSG and XeFG cannot be the input and make the frames too.
+static FGInput InputFor(FGOutput output)
+{
+    auto input = Config::Instance()->FGInput.value_or_default();
+    if (input == FGInput::NoFG)
+    {
+        std::string name;
+        std::ifstream(InputNote()) >> name;
+        for (const auto& known : kInputNames)
+            if (name == known.second)
+                input = known.first;
+    }
+    if (input == FGInput::NoFG || (input == FGInput::XeFG && output == FGOutput::XeFG) ||
+        (input == FGInput::DLSSG && output == FGOutput::DLSSG))
+        return FGInput::Upscaler;
+    return input;
+}
+
 static void SetFrames(FGOutput output)
 {
     auto config = Config::Instance();
     if (output == FGOutput::NoFG)
     {
+        KeepInput(config->FGInput.value_or_default());
         config->FGInput = FGInput::NoFG;
         config->FGEnabled = false;
     }
     else
     {
-        config->FGInput = FGInput::Upscaler;
+        config->FGInput = InputFor(output);
         config->FGOutput = output;
         config->FGEnabled = true;
         // NVIDIA's own runs on its cards only; elsewhere the replacement OptiScaler comes with makes the frames
@@ -1557,7 +1593,7 @@ static void DrawRate(Canvas& canvas)
     const int maker = MakerIndex();
     {
         RowSpec spec { "fg", "Frame generation",
-                       "A made frame after each drawn one: smoother to look at, a little more delay on the mouse" };
+                       "OptiScaler adds a frame after each drawn one: smoother, a little more mouse delay" };
         spec.tag = "Next start";
         static char working[96];
         if (!host->dx12)
@@ -1578,15 +1614,26 @@ static void DrawRate(Canvas& canvas)
         }
 
         const char* note = nullptr;
+        static std::string whence;
         if (!blocked)
         {
-            if (maker == 2)
+            if (maker == 1)
+            {
+                const auto input = config->FGInput.value_or_default();
+                whence = std::string("Made by FSR from what ") +
+                         (input == FGInput::DLSSG   ? "our mod hands over as DLSSG (FG Input)."
+                          : input == FGInput::FSRFG ? "our mod hands over as FSR FG (FG Input)."
+                          : input == FGInput::XeFG  ? "our mod hands over as XeFG (FG Input)."
+                                                    : "our upscaler draws (FG Input: Upscaler).");
+                note = whence.c_str();
+            }
+            else if (maker == 2)
                 note = "XeFG makes no frames in full screen, so the game is held borderless.";
             else if (maker == 3)
                 note = host->rtx ? "NVIDIA's own, on your card."
                                  : "On this card OptiScaler stands in for NVIDIA: the frames are made with FSR.";
             else if (host->dlssgFiles)
-                note = "FSR and XeFG run on any card.";
+                note = "Upscaling under Picture adds no frames; this does. FSR and XeFG run on any card.";
             else
                 note = "FSR and XeFG run on any card. DLSS needs NVIDIA's files: get them in the launcher.";
         }

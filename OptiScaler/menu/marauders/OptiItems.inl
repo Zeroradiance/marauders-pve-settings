@@ -393,6 +393,8 @@ bool MenuCommon::ReadMaraudersItem(RenderMenuContext& ctx, const std::string& id
     if (id == "xFSRframegenerationinput")
         return line(state.activeFgInput == FGInput::FSRFG || state.activeFgInput == FGInput::FSRFG30 ? "In use"
                                                                                                      : "Not in use");
+    if (id == "xXeSSframegenerationinput")
+        return line(state.activeFgInput == FGInput::XeFG ? "In use" : "Not in use");
     if (id == "xDLSSframegenerationinput")
         return line(state.activeFgInput == FGInput::DLSSG || state.activeFgInput == FGInput::NvngxFG ? "In use"
                                                                                                      : "Not in use");

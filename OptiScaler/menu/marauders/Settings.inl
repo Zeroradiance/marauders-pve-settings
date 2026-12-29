@@ -700,13 +700,14 @@ static const Card cards_latency[] = {
     { "Low latency", "", "", items_latency_0, (int) std::size(items_latency_0) },
 };
 static const Item items_fg_0[] = {
-    { "xTheupscalersdataOptiFG", 'p', "The upscaler's data (OptiFG)", "The way that works today", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "xFSRframegenerationinput", 'p', "FSR frame generation input", "Will hand over a picture without the HUD, so the HUD needs no fixing", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "xDLSSframegenerationinput", 'p', "DLSS frame generation input", "The same, through NVIDIA's Streamline", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "xTheupscalersdataOptiFG", 'p', "Upscaler input", "From our upscaler. The HUD is in its picture, so HUDFix is on", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "xFSRframegenerationinput", 'p', "FSR FG input", "Our mod hands frames over as an FSR frame generation game would, without the HUD", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "xXeSSframegenerationinput", 'p', "XeFG input", "The same, as an XeSS frame generation game would. Not with XeFG as FG Output", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "xDLSSframegenerationinput", 'p', "DLSSG input", "The same, as a DLSS frame generation game would, through Streamline", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_fg_1[] = {
-    { "5321", 'o', "FG Input", "What the made frames are worked out from. Only OptiFG works in Marauders today", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "None|OptiFG (Upscaler)|DLSSG via Streamline (not built yet)|DLSSG via Nvngx|FSR 3.1 FG (not built yet)|FSR 3.0 FG|XeFG", values_19, nullptr, nullptr, &Of<&Config::FGInput>::cfg, 0, false },
-    { "5335", 'o', "FG Output", "What makes the frames", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "None|FSR FG|DLSSG|XeFG|Reprojection (WIP)|Flip Meter (WIP)", values_2, nullptr, nullptr, &Of<&Config::FGOutput>::cfg, 0, false },
+    { "5321", 'o', "FG Input", "How our mod hands each frame to OptiScaler. It does not change what makes the frames", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "None|Upscaler|DLSSG via Streamline|DLSSG via Nvngx|FSR 3.1 FG|FSR 3.0 FG|XeFG", values_19, nullptr, nullptr, &Of<&Config::FGInput>::cfg, 0, false },
+    { "5335", 'o', "FG Output", "What OptiScaler makes the added frames with", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "None|FSR FG|DLSSG|XeFG|Reprojection (WIP)|Flip Meter (WIP)", values_2, nullptr, nullptr, &Of<&Config::FGOutput>::cfg, 0, false },
     { "5343", 'o', "FG Nvngx Replacement", "What stands in for NVIDIA's on another card", "n:dlssgout", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "None (Real DLSSG)|Nukem's|Enabler|FSR 3/4 FG", values_15, nullptr, nullptr, &Of<&Config::FGNvngxReplacement>::cfg, 0, false },
     { "5360", 'o', "FSR FG Provider", "Which copy of AMD's frame generation is used", "n:fsrfg", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Default", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "4793", 'p', "Status", "Whether frames are being made now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -743,8 +744,8 @@ static const Item items_fg_4[] = {
     { "5506", 'b', "Reset Target", "Takes the target off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_fg[] = {
-    { "What the frames are made from", "", "", items_fg_0, (int) std::size(items_fg_0) },
-    { "Frame generation", "w:in this game only OptiFG works as the input. Not tried in Marauders yet", "", items_fg_1, (int) std::size(items_fg_1) },
+    { "Which FG Input is in use", "", "", items_fg_0, (int) std::size(items_fg_0) },
+    { "Frame generation", "", "", items_fg_1, (int) std::size(items_fg_1) },
     { "Overlap (experimental)", "n:dlssgout", "", items_fg_2, (int) std::size(items_fg_2) },
     { "Advanced", "", "", items_fg_3, (int) std::size(items_fg_3) },
     { "For games with their own frame generation", "x:Marauders has none", "", items_fg_4, (int) std::size(items_fg_4) },
