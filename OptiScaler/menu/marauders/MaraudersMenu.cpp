@@ -2056,6 +2056,23 @@ static void StopWaitingForKey()
 }
 
 // The key, and a button to change it
+// What already has a key, the game's own keys first: our mod writes those, as they are bound in the game now
+static std::string TakenBy(int key)
+{
+    std::stringstream in(store.Content("bridge/taken_keys.txt"));
+    std::string line;
+    while (std::getline(in, line))
+    {
+        const auto at = line.find(' ');
+        if (at != std::string::npos && std::atoi(line.c_str()) == key)
+            return line.substr(at + 1);
+    }
+    return {};
+}
+
+// A key that was turned down, said in its place until "Change" is pressed again
+static std::map<std::string, std::string> refusedKey;
+
 static void KeyControl(const Item& item, ImVec2 at, float width, float height)
 {
     if (item.cfg == nullptr)
@@ -2066,7 +2083,9 @@ static void KeyControl(const Item& item, ImVec2 at, float width, float height)
         const int key = host->capturedKey();
         if (key != 0 && key != VK_LBUTTON && key != VK_RBUTTON && key != VK_MBUTTON)
         {
-            if (key != VK_ESCAPE)
+            if (const auto game = TakenBy(key); key != VK_ESCAPE && key != VK_BACK && !game.empty())
+                refusedKey[item.id] = host->keyName(key) + " is taken: " + game;
+            else if (key != VK_ESCAPE)
                 SetNumber(item, key == VK_BACK ? (double) UnboundKey : (double) key);
             StopWaitingForKey();
             waiting = false;
@@ -2076,13 +2095,17 @@ static void KeyControl(const Item& item, ImVec2 at, float width, float height)
     const float cap = std::min(u(300), width) - button - u(6);
     auto draw = ImGui::GetWindowDrawList();
     Ui::Box(draw, at, { cap, height }, 0, waiting ? C().flare : C().dim);
-    const auto name = waiting ? std::string("Press a key") : host->keyName((int) item.cfg->get());
+    const auto refused = refusedKey.find(item.id);
+    const auto name = waiting                       ? std::string("Press a key")
+                      : refused != refusedKey.end() ? refused->second
+                                                    : host->keyName((int) item.cfg->get());
     Ui::TextCentred(draw, at, { at.x + cap, at.y + height }, waiting ? C().flare : C().bone, name.c_str(), 18,
                     Weight::SemiBold);
     ImGui::PushID(item.id);
     if (Ui::Button("key", { at.x + cap + u(6), at.y }, { button, height }, waiting ? "Cancel" : "Change", 18))
     {
         StopWaitingForKey();
+        refusedKey.erase(item.id);
         if (!waiting)
         {
             menu.keyWaiting = item.id;
@@ -2122,7 +2145,16 @@ static void DrawMapKey(Canvas& canvas, const MapKeyRow& row)
         const int pressed = host->capturedKey();
         if (pressed != 0 && pressed != VK_LBUTTON && pressed != VK_RBUTTON && pressed != VK_MBUTTON)
         {
-            if (pressed != VK_ESCAPE)
+            // Nothing may sit on a key that already does something
+            std::string taken = TakenBy(pressed);
+            if (pressed == (int) ById("10476").cfg->get())
+                taken = "this menu";
+            for (const auto& other : kMapKeys)
+                if (other.name != row.name && store.MapKey(other.name, other.usual) == pressed)
+                    taken = other.label;
+            if (pressed != VK_ESCAPE && pressed != VK_BACK && !taken.empty())
+                refusedKey[id] = host->keyName(pressed) + " is taken: " + taken;
+            else if (pressed != VK_ESCAPE)
                 store.SetMapKey(row.name, key = pressed == VK_BACK ? 0 : pressed);
             StopWaitingForKey();
             waiting = false;
@@ -2130,8 +2162,10 @@ static void DrawMapKey(Canvas& canvas, const MapKeyRow& row)
     }
 
     // Two things on one key would both happen
-    std::string clash;
-    if (key != 0 && key == (int) ById("10476").cfg->get())
+    std::string clash = key == 0 ? std::string() : TakenBy(key);
+    if (!clash.empty())
+        clash = "The game already uses this key: " + clash;
+    else if (key != 0 && key == (int) ById("10476").cfg->get())
         clash = "Also opens this menu";
     for (const auto& other : kMapKeys)
         if (key != 0 && clash.empty() && other.name != row.name && store.MapKey(other.name, other.usual) == key)
@@ -2145,13 +2179,18 @@ static void DrawMapKey(Canvas& canvas, const MapKeyRow& row)
     const float cap = std::min(u(300), at.width) - button - u(6);
     auto draw = ImGui::GetWindowDrawList();
     Ui::Box(draw, at.at, { cap, height }, 0, waiting ? C().flare : C().dim);
-    const auto name = waiting ? std::string("Press a key") : key == 0 ? std::string("None") : host->keyName(key);
+    const auto refused = refusedKey.find(id);
+    const auto name = waiting                       ? std::string("Press a key")
+                      : refused != refusedKey.end() ? refused->second
+                      : key == 0                    ? std::string("None")
+                                                    : host->keyName(key);
     Ui::TextCentred(draw, at.at, { at.at.x + cap, at.at.y + height }, waiting ? C().flare : C().bone, name.c_str(), 18,
                     Weight::SemiBold);
     ImGui::PushID(id);
     if (Ui::Button("key", { at.at.x + cap + u(6), at.at.y }, { button, height }, waiting ? "Cancel" : "Change", 18))
     {
         StopWaitingForKey();
+        refusedKey.erase(id);
         if (!waiting)
         {
             menu.keyWaiting = id;
