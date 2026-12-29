@@ -1114,7 +1114,7 @@ static void SetEdges(int index)
         return;
     host->setEdges(index == 1);
     Changed();
-    Wait("Stairs and thin edges", before == 1 ? "Calmer" : "Default", index == 1 ? "Calmer" : "Default",
+    Wait("Edge Detection", before == 1 ? "Calmer" : "Default", index == 1 ? "Calmer" : "Default",
          [before]
          {
              host->setEdges(before == 1);
@@ -1267,7 +1267,7 @@ static void DrawPicture(Canvas& canvas)
     }
 
     {
-        RowSpec spec { "edges", "Stairs and thin edges",
+        RowSpec spec { "edges", "Edge Detection",
                        Edges() >= 0 ? "Calmer shimmers less, with slightly softer textures"
                                     : "Custom, set on the Textures page" };
         spec.tag = "Next start";
@@ -2546,7 +2546,7 @@ static const std::vector<Entry>& Index()
         { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
         { TabPicture, "up", "Upscaler", "What does the enlarging", "fsr dlss xess" },
         { TabPicture, "sharp", "Sharpness", "0 is none", "sharpen blurry" },
-        { TabPicture, "edges", "Stairs and thin edges", "Calmer shimmers less", "shimmer flicker mipmap" },
+        { TabPicture, "edges", "Edge Detection", "Calmer shimmers less", "shimmer flicker mipmap" },
         { TabPicture, "Features:FOV", "Field of view", "How wide you see", "fov" },
         { TabPicture, "Features:MOTION_BLUR", "Motion blur", "Smears the picture as you turn", "" },
         { TabPicture, "Features:FP_MASK", "Mask in front of your eyes", "The mask and goggles", "vr" },
