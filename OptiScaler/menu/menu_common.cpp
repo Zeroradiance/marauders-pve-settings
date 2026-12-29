@@ -10890,6 +10890,146 @@ void MenuCommon::RenderStatusInfo(RenderMenuContext& ctx)
     ImGui::PopStyleVar(2);
 }
 
+// One line of our menu's Status page, the same values OptiScaler's own Status tab shows
+static bool MaraudersStatus(const State& state, Config* config, const GpuInformation& gpu, IFeature* feature,
+                            size_t instances, const std::string& label, std::string& value)
+{
+    const bool active = feature != nullptr && !feature->IsFrozen();
+    auto lamp = [&value](bool on, bool warn = false)
+    {
+        value = !on ? "0" : warn ? "w" : "1";
+        return true;
+    };
+    auto text = [&value](std::string words)
+    {
+        value = std::move(words);
+        return true;
+    };
+    auto size = [&](unsigned width, unsigned height)
+    {
+        return text(!active ? "-"
+                            : StrFmt("%ux%u (%.2fx)", width, height, (float) width / (float) feature->RenderWidth()));
+    };
+
+    if (label == "GPU")
+        return text(gpu.name);
+    if (label == "Game")
+        return text(state.gameName.empty() ? state.gameExe : state.gameName);
+    if (label == "API")
+        return text(StrFmt("%s%s", ApiName(GameApi(state)),
+                           IdentifyGpu::gameUsesDxvk()          ? " (DXVK)"
+                           : IdentifyGpu::gameUsesVkd3dProton() ? " (VKD3D)"
+                                                                : ""));
+    if (label == "Swapchain")
+        return text(ApiName(state.swapchainApi));
+    if (label == "Input")
+        return text(InputApiLabel(state, feature));
+    if (label == "Upscaler")
+        return text(active ? NameWithVersion(feature) : "None");
+    if (label == "Render")
+        return text(active ? StrFmt("%ux%u", feature->RenderWidth(), feature->RenderHeight()) : "-");
+    if (label == "Output")
+        return size(active ? feature->TargetWidth() : 0, active ? feature->TargetHeight() : 0);
+    if (label == "Display")
+        return size(active ? feature->DisplayWidth() : 0, active ? feature->DisplayHeight() : 0);
+    if (label == "Frames")
+        return text(active ? std::to_string(feature->FrameCount()) : "-");
+    if (label == "Instances")
+        return text(std::to_string(instances));
+    if (label == "FG Input")
+        return text(state.activeFgInput != FGInput::NoFG ? std::string(EnumToCode(state.activeFgInput)) : "Off");
+    if (label == "FG Output")
+        return text(state.activeFgOutput != FGOutput::NoFG ? std::string(EnumToCode(state.activeFgOutput)) : "Off");
+    if (label == "FG Nvngx")
+        return text(NvngxFgName(state));
+    if (label == "Ratio override")
+        return text(config->UpscaleRatioOverrideEnabled.value_or_default()
+                        ? StrFmt("All %.2f", config->UpscaleRatioOverrideValue.value_or_default())
+                    : config->QualityRatioOverrideEnabled.value_or_default() ? "Per preset"
+                                                                             : "Off");
+    if (label == "Mipmap bias")
+        return text(config->MipmapBiasOverride.has_value() ? StrFmt("%.3f", config->MipmapBiasOverride.value())
+                                                           : "Off");
+    if (label == "Anisotropy")
+        return text(config->AnisotropyOverride.has_value() ? std::to_string(config->AnisotropyOverride.value())
+                                                           : "Auto");
+    if (label == "nvngx.dll")
+        return lamp(state.nvngxExists);
+    if (label == "nvngx_dlss")
+        return lamp(state.NVNGX_DLSS_Path.has_value());
+    if (label == "nvngx_dlssd")
+        return lamp(state.NVNGX_DLSSD_Path.has_value());
+    if (label == "nvngx replacement")
+        return lamp(state.nvngxReplacement.has_value());
+    if (label == "libxess")
+        return lamp(state.libxessExists || XeSSProxy::Module() != nullptr);
+    if (label == "FSR hooks")
+        return lamp(state.fsrHooks);
+    if (label == "FFX 3.1")
+        return lamp(FfxApiProxy::Dx12Module() != nullptr);
+    if (label == "FFX SR")
+        return lamp(FfxApiProxy::Dx12Module_SR() != nullptr);
+    if (label == "FFX FG")
+        return lamp(FfxApiProxy::Dx12Module_FG() != nullptr);
+    if (label == "FFX Vk")
+        return lamp(FfxApiProxy::VkModule() != nullptr);
+    if (label == "FFX Vk SR")
+        return lamp(FfxApiProxy::VkModule_SR() != nullptr);
+    if (label == "FFX Vk FG")
+        return lamp(FfxApiProxy::VkModule_FG() != nullptr);
+    if (label == "OptiPatcher")
+        return lamp(state.isOptiPatcherSucceed);
+    if (label == "Linux")
+        return lamp(state.isRunningOnLinux);
+    if (label == "DLSS capable GPU")
+        return lamp(gpu.dlssCapable);
+    if (label == "FSR4 capable GPU")
+        return lamp(gpu.fsr4Support != FSR4Support::None, IsFsr4Int8(gpu.fsr4Support));
+    if (label == "DXGI spoofing")
+        return lamp(config->DxgiSpoofing.value_or_default());
+    if (label == "VLK spoofing")
+        return lamp(config->VulkanSpoofing.value_or_default());
+    if (label == "VLK ext. spoofing")
+        return lamp(config->VulkanExtensionSpoofing.value_or_default());
+    if (label == "Ntdll hooks")
+        return lamp(config->UseNtdllHooks.value_or_default());
+    if (label == "Disable overlays")
+        return lamp(config->DisableOverlays.value_or_default(), true);
+    if (label == "ASI plugins")
+        return lamp(config->LoadAsiPlugins.value_or_default());
+    if (label == "Precomp. shaders")
+        return lamp(config->UsePrecompiledShaders.value_or_default());
+    if (label == "Extended limits")
+        return lamp(config->ExtendedLimits.value_or_default(), true);
+    if (label == "DRS min override")
+        return lamp(config->DrsMinOverrideEnabled.value_or_default());
+    if (label == "DRS max override")
+        return lamp(config->DrsMaxOverrideEnabled.value_or_default());
+    if (label == "Compute root sig.")
+        return lamp(config->RestoreComputeSignature.value_or_default());
+    if (label == "Graphic root sig.")
+        return lamp(config->RestoreGraphicSignature.value_or_default());
+    if (label == "Auto exposure")
+        return lamp(active && feature->AutoExposure());
+    if (label == "Depth inverted")
+        return lamp(active && feature->DepthInverted());
+    if (label == "HDR")
+        return lamp(active && feature->IsHdr());
+    if (label == "Display res. MV")
+        return lamp(active && !feature->LowResMV());
+    if (label == "Jitter cancel.")
+        return lamp(active && feature->JitteredMV());
+    if (label == "Dynamic res.")
+        return lamp(active && feature->DynamicResolution());
+    if (label == "Output scaling")
+        return lamp(config->OutputScalingEnabled.value_or_default());
+    if (label == "Sharp. override")
+        return lamp(config->OverrideSharpness.value_or_default());
+    if (label == "V-Sync override")
+        return lamp(config->OverrideVsync.value_or_default());
+    return false;
+}
+
 static bool IsUpscalerActive(IFeature* feature) { return feature != nullptr && !feature->IsFrozen(); }
 
 static float FooterPlotHeight()
@@ -12213,6 +12353,8 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
         break;
     }
 
+    host.status = [&state, config, &ctx, feature](const std::string& label, std::string& value)
+    { return MaraudersStatus(state, config, *ctx.primaryGpu, feature, ctx.upscalers.size(), label, value); };
     host.pick = [&ctx](Marauders::Pick pick) { return PickMaraudersUpscaler(ctx, (int) pick); };
     host.setEdges = [&state, config](bool calm)
     {

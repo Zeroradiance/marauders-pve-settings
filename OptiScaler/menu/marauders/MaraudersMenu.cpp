@@ -2158,13 +2158,20 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         else if (id == "f9-rate" && item.row != nullptr)
             shown = store.LastLine(item.row->key);
         else
-            built = false;
+            built = host->status && host->status(item.label, shown);
         Ui::TextCut(draw, { cx, middle - u(11) }, controlWidth, built ? C().bone : C().off, shown.c_str(), 16);
         break;
     }
     case 'f':
-        draw->AddCircle({ cx + controlWidth - u(8), middle }, u(5), C().off);
+    {
+        const ImVec2 lamp { cx + controlWidth - u(8), middle };
+        std::string state;
+        if (host->status && host->status(item.label, state) && state != "0")
+            draw->AddCircleFilled(lamp, u(5), state == "w" ? C().flare : C().patina);
+        else
+            draw->AddCircle(lamp, u(5), C().off);
         break;
+    }
     case 't':
     case 'i':
     case 'w':

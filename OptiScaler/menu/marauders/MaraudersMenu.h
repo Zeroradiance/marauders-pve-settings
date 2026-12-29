@@ -51,6 +51,9 @@ struct Host
     std::function<std::string(int)> keyName;
     std::function<void(bool)> captureKey; // Starts or ends waiting for a key
     std::function<int()> capturedKey;     // 0 while none was pressed
+    // The Status page, by the label of a line: a text, or for a lamp "1" lit, "w" lit as a warning, "0" dark.
+    // False for a label it does not know.
+    std::function<bool(const std::string& label, std::string& value)> status;
 };
 
 // Loads the menu's own font. Between frames or before the first window of one.
