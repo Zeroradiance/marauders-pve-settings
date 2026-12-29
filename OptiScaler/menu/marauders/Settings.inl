@@ -1665,8 +1665,7 @@ static const Item items_debug_1[] = {
     { "f9-gun", 'b', "Give me a soldier's gun", "With ammo", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_debug_2[] = {
-    { "f9-soldier", 'b', "Spawn an enemy", "Appears 15 m in front of you", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "f9-soldiertype", 'b', "Next enemy type", "Soldier, guard or military, for Spawn an enemy", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "f9-soldier", 'o', "Spawn an enemy", "Appears 15 m in front of you", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Soldier|Guard|Military", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "f9-freeze", 'b', "Freeze AI", "Every soldier stops moving and shooting; your crew doesn't. Press again to switch it off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "f9-attack", 'b', "Send a rival crew at me", "The nearest crew attacks your ship", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
@@ -1688,7 +1687,6 @@ static const Item items_debug_5[] = {
     { "f9-rate", 'p', "The mod's frame rate log", "Always on", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_debug_6[] = {
-    { "f9-keys", 'b', "Key list", "The mod's keys on screen. Closes the menu", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "Features:DEBUG_MENU", 'c', "F9 opens this page", "Off takes the Debug tab away too", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_305, nullptr, nullptr, 's', false },
 };
 static const Card kDebugCards[] = {

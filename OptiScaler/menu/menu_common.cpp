@@ -87,6 +87,7 @@ static bool _hdrTonemapApplied = false;
 static ImVec4 SdrColors[ImGuiCol_COUNT];
 
 static bool inputMenu = false;
+static bool inputDebug = false; // F9, our test tools
 static bool inputFG = false;
 static bool fgHotkeyLeftDefault = false; // FG hotkey temporarily overrode Default (follow game)
 static int fgHotkeySavedOverride = -1;   // Override DLSSG Ratio with value before Off, -1 = Default
@@ -981,6 +982,7 @@ void MenuCommon::UpdateManualInput(HWND targetHwnd)
     if (!capturingKey && canAcceptInputs)
     {
         CheckShortcut(config->ShortcutKey.value_or_default(), inputMenu, "Menu key pressed, will be switching menu");
+        CheckShortcut(VK_F9, inputDebug, "Test tools key pressed");
         CheckShortcut(config->FpsShortcutKey.value_or_default(), inputFps, "Menu key pressed, will be switching FPS");
         CheckShortcut(config->FGShortcutKey.value_or_default(), inputFG, "Menu key pressed, will be switching FG mode");
         CheckShortcut(config->FpsCycleShortcutKey.value_or_default(), inputFpsCycle,
@@ -2765,6 +2767,13 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
                 config->LimiterPreset = (config->LimiterPreset.value_or_default() + 1) % 3;
         }
 #endif
+
+        if (inputDebug)
+        {
+            inputDebug = false;
+            if (Marauders::DebugKey(_isVisible))
+                inputMenu = true;
+        }
 
         if (inputMenu)
         {
@@ -12575,6 +12584,7 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
 void KeyUp(UINT vKey)
 {
     inputMenu = vKey == Config::Instance()->ShortcutKey.value_or_default();
+    inputDebug = vKey == VK_F9;
     inputFps = vKey == Config::Instance()->FpsShortcutKey.value_or_default();
     inputFG = vKey == Config::Instance()->FGShortcutKey.value_or_default();
     inputFpsCycle = vKey == Config::Instance()->FpsCycleShortcutKey.value_or_default();

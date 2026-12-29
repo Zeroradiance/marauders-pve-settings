@@ -25,8 +25,8 @@ menu closes. Ours go straight into the files of the Marauders PvE folder, which 
 
 ## Not available yet
 
-These are shown, dimmed, as "Not built yet": part of OptiScaler's less used settings, the Debug test tools, the crew
-list, hiring and crew orders. Tabs added by OptiScaler plugins and OptiScaler's own notices are not shown.
+These are shown, dimmed, as "Not built yet": part of OptiScaler's less used settings, the crew
+orders. Tabs added by OptiScaler plugins and OptiScaler's own notices are not shown.
 
 ## Keeping it up
 

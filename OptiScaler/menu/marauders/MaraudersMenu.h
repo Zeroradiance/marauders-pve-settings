@@ -93,4 +93,6 @@ void Closed(const std::function<void()>& save);
 
 // Opens the page that stands for one of OptiScaler's tabs
 void OpenPage(const char* tab, const char* page);
+// F9 was pressed: goes to the Debug tab. True when the menu has to open or close for it
+bool DebugKey(bool open);
 } // namespace Marauders

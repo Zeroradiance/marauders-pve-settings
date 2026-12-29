@@ -161,9 +161,19 @@ static void FindFolder()
         return;
     looked = true;
     if (store.Find(Util::DllPath().parent_path()) || store.Find(Util::ExePath().parent_path()))
+    {
         LOG_INFO("Marauders menu: our mod's folder was found");
+        store.Remove("bridge/debug_said"); // From the last time
+    }
     else
         LOG_WARN("Marauders menu: our mod's folder was not found, PvE settings can't be changed");
+}
+
+// Features:DEBUG_MENU off takes the Debug tab away, from the next start
+static bool DebugOn()
+{
+    static const bool on = !store.Found() || store.On(row_305);
+    return on;
 }
 
 static const Item* FindItem(const char* id)
@@ -414,12 +424,14 @@ static bool SizeOverridden()
            config->QualityRatioOverrideEnabled.value_or_default();
 }
 
-// The Debug page's tools: our mod's own actions, by the ids of its F9 menu
+// The Debug page's tools: what each asks of our mod (pve-mod's debug.rs), and how
 struct Tool
 {
     const char* item;
     const char* action;
-    bool closes; // The game is what you look at next
+    bool closes;     // The game is what you look at next
+    int choice = -1; // A list with a button beside it: its place in picked
+    bool byName = false; // The mod is told the chosen one's name, else its place in the list
 };
 
 static constexpr Tool kTools[] = {
@@ -429,9 +441,10 @@ static constexpr Tool kTools[] = {
     { "f9-body", "body", false },
     { "f9-unstuck", "unstuck", false },
     { "f9-outfit", "outfit", false },
+    { "f9-givegun", "givegun", false, 0, true },
+    { "f9-giveammo", "giveammo", false, 1, true },
     { "f9-gun", "gun", false },
-    { "f9-soldier", "soldier", false },
-    { "f9-soldiertype", "soldiertype", false },
+    { "f9-soldier", "soldier", false, 2 },
     { "f9-freeze", "freeze", false },
     { "f9-attack", "attack", false },
     { "f9-extract", "extract", true },
@@ -439,10 +452,11 @@ static constexpr Tool kTools[] = {
     { "f9-quickdeploy", "quickdeploy", true },
     { "f9-testraid", "testraid", true },
     { "f9-zthskip", "zthskip", false },
-    { "f9-keys", "keys", true },
     // A file the mod looks for, not one of its actions
     { "f9-profile", nullptr, false },
 };
+
+static int picked[3] {}; // Chosen in the gun, ammo and enemy lists
 
 static const Tool* ToolOf(const Item& item)
 {
@@ -466,6 +480,8 @@ static bool IsLive(const Item& item, Live& live)
             live.value = store.Exists("bridge/god.txt");
         else if (strcmp(tool->item, "f9-profile") == 0)
             live.value = store.Exists("bridge/profile_on");
+        else if (tool->choice >= 0)
+            live.value = picked[tool->choice];
         else if (strcmp(tool->item, "f9-body") == 0)
             live.value = store.LastLine("config/female_player.txt") == "on";
         return true;
@@ -489,6 +505,12 @@ static void WriteLive(const Item& item, double value)
             store.Touch("bridge/profile_on");
         else
             store.Remove("bridge/profile_on");
+        return;
+    }
+    // Picking from a list only remembers it; the button beside it asks
+    if (tool->choice >= 0)
+    {
+        picked[tool->choice] = (int) value;
         return;
     }
     // The body's two halves are one action that switches: the one already chosen does nothing
@@ -2383,6 +2405,23 @@ static void Press(const Item& item)
         WriteLive(item, 1);
 }
 
+// The button beside the gun, ammo and enemy lists
+static void GiveChosen(const Item& item)
+{
+    const Tool* tool = ToolOf(item);
+    if (tool == nullptr || tool->choice < 0)
+        return;
+    std::string held;
+    const auto parts = Parts(item.options, held);
+    const int chosen = picked[tool->choice];
+    if (chosen < 0 || chosen >= (int) parts.size())
+        return;
+    // "9mm, 60" is the 9mm
+    std::string which = tool->byName ? std::string(parts[chosen]) : std::to_string(chosen);
+    which = which.substr(0, which.find(','));
+    store.Command((std::string(tool->action) + " " + which).c_str());
+}
+
 // ImGui's own list, text box and colour, in the menu's font
 struct Framed
 {
@@ -2727,7 +2766,15 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         break;
     }
     case 'o':
-        if (Built(item) && !dead)
+        if (const Tool* tool = ToolOf(item); tool != nullptr && tool->choice >= 0)
+        {
+            const float bw = u(62);
+            Combo(item, { cx, middle - u(16) }, controlWidth - bw - u(6), dead);
+            if (Ui::Button("give", { cx + controlWidth - bw, middle - u(16) }, { bw, u(32) },
+                           tool->choice == 2 ? "Spawn" : "Give", 16, dead))
+                GiveChosen(item);
+        }
+        else if (Built(item) && !dead)
             Combo(item, { cx, middle - u(16) }, controlWidth, false);
         else
         {
@@ -3212,14 +3259,52 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
 }
 
 // DEBUG -----------------------------
+// The mod's own keys. F1-F8 are the game's voice lines, so no mod key goes there
+static void DrawModKeys(Canvas& canvas)
+{
+    static const std::pair<const char*, const char*> keys[] = {
+        { "F9", "These test tools" },
+        { "F10", "PvE settings (lobby and raids; also PVE > SETTINGS)" },
+        { "F1-F8", "The game's own voice lines (NPCs hear them)" },
+        { "N", "Minimap on or off" },
+        { "L", "Minimap: full overview and back" },
+        { "+ / -", "Minimap: zoom in or out" },
+        { "O", "Minimap: turn the full overview" },
+        { "B", "Minimap: follow the next task" },
+        { "K", "Stash: quick-move the item under the mouse" },
+        { "H", "Raid: your crew holds where they are, or follows you again" },
+        { "G", "Raid: your crew goes where you aim and holds there" },
+        { "J", "Stash: discard the item under the mouse (press twice)" },
+        { "Shift", "Held, at the Rustbucket's helm: boost" },
+        { "F", "By an armed station mine, with a ToolKit: defuse" },
+        { "R", "At the helm by a space mine: defuse" },
+    };
+    Line(canvas.draw, canvas.x, canvas.y, canvas.w, C().line);
+    canvas.y += u(11);
+    canvas.y += Ui::Text(canvas.draw, { canvas.x, canvas.y }, C().bone, "Keys", 18, Weight::SemiBold).y + u(7);
+    for (const auto& [key, does] : keys)
+    {
+        Ui::Text(canvas.draw, { canvas.x, canvas.y }, C().flare, key, 16);
+        canvas.y += Ui::Text(canvas.draw, { canvas.x + u(80), canvas.y }, C().bone, does, 16).y + u(3);
+    }
+    canvas.y += u(14);
+}
+
 static void DrawDebug(Canvas& canvas, bool faults)
 {
     canvas.y += u(4);
     if (!faults)
     {
-        Paragraph(canvas, "A tool does nothing where the F9 menu would not offer it: most need you on foot in a raid",
+        Paragraph(canvas, "F9 opens this page. Most tools need you on foot in a raid; one that can't be used says why here",
                   C().dim, 16);
         canvas.y += u(8);
+        // What the last tool did, or why it did nothing
+        const std::string said = store.LastLine("bridge/debug_said");
+        if (!said.empty())
+        {
+            Paragraph(canvas, said.c_str(), C().flare, 18);
+            canvas.y += u(8);
+        }
     }
     for (const auto& card : kDebugCards)
     {
@@ -3229,6 +3314,8 @@ static void DrawDebug(Canvas& canvas, bool faults)
         DrawCard(canvas, card, true);
         ImGui::PopID();
     }
+    if (!faults)
+        DrawModKeys(canvas);
     if (faults)
     {
         static Item items[4];
@@ -3348,12 +3435,15 @@ static const std::vector<Entry>& Index()
             }
         }
     }
-    for (const auto& card : kDebugCards)
+    if (DebugOn())
     {
-        const bool faults = strncmp(card.title, "Finding", 7) == 0;
-        for (int i = 0; i < card.count; i++)
-            add(card.items[i].label, faults ? "Debug, Fault finding" : "Debug, Test tools", card.items[i].help,
-                std::string(card.title) + " f9", TabDebug, faults ? 1 : 0, "", card.items[i].id);
+        for (const auto& card : kDebugCards)
+        {
+            const bool faults = strncmp(card.title, "Finding", 7) == 0;
+            for (int i = 0; i < card.count; i++)
+                add(card.items[i].label, faults ? "Debug, Fault finding" : "Debug, Test tools", card.items[i].help,
+                    std::string(card.title) + " f9", TabDebug, faults ? 1 : 0, "", card.items[i].id);
+        }
     }
     return all;
 }
@@ -3553,6 +3643,8 @@ static bool DrawHeader(ImDrawList* draw, ImVec2 at)
     ImGui::PushID("tabs");
     for (int i = 0; i < TabCount; i++)
     {
+        if (i == TabDebug && !DebugOn())
+            continue;
         const float wide = Ui::Measure(kTabNames[i], 21, Weight::SemiBold).x + u(menu.pad ? 24 : 32);
         ImGui::PushID(i);
         const auto hit = Ui::Area("tab", { x, at.y }, { wide, height });
@@ -4285,6 +4377,8 @@ static void PadInput()
     if (step != 0)
     {
         menu.tab = (menu.tab + step + TabCount) % TabCount;
+        if (menu.tab == TabDebug && !DebugOn())
+            menu.tab = (menu.tab + step + TabCount) % TabCount;
         menu.query[0] = 0;
         menu.scrollTop = true;
     }
@@ -4393,6 +4487,19 @@ void PopLook()
 {
     ImGui::PopStyleVar(kVars);
     ImGui::PopStyleColor(kColors);
+}
+
+bool DebugKey(bool open)
+{
+    FindFolder();
+    if (!DebugOn())
+        return false;
+    if (open && menu.tab == TabDebug)
+        return true;
+    menu.tab = TabDebug;
+    menu.query[0] = 0;
+    menu.scrollTop = true;
+    return !open;
 }
 
 void OpenPage(const char* tab, const char* page)
