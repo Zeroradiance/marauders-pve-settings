@@ -3907,7 +3907,8 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
     // Selected is not working: from the "Upscaler" input there are no frames unless OptiScaler is upscaling
     const bool starved = host->fgRunning != 0 && (direct || !host->drawing) &&
                          InputFor(config->FGOutput.value_or_default()) == FGInput::Upscaler;
-    part("Frame generation", starved ? "no frames" : outputs[std::clamp(host->fgRunning, 0, 5)]);
+    const char* stopped = direct ? "off: needs OptiScaler upscaling" : "off: no upscaler running";
+    part("Frame generation", starved ? stopped : outputs[std::clamp(host->fgRunning, 0, 5)]);
     snprintf(text, sizeof(text), "%.1f ms, %.0f fps", host->frameMs, host->fps);
     part("Frame", text);
     if (x + u(110) <= end)
