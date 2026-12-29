@@ -38,7 +38,8 @@ build (`OptiScaler-marauders`). Try it: zip it into `downloads/optiscaler/ours/`
 release with the zip. Try that zip the same way, then publish the draft on the Releases page. The launcher takes the
 latest published release. To withdraw one, delete it and the one before is the latest again.
 
-**A newer OptiScaler:** `git fetch upstream && git merge upstream/master`. Conflicts should only be in the files in the
+**A newer OptiScaler:** once, `git remote add upstream https://github.com/optiscaler/OptiScaler.git`; then
+`git fetch upstream && git merge upstream/master`. Conflicts should only be in the files in the
 table above. Give settings upstream added a place in `menu/marauders/Settings.inl`, and put the new commit in the first
 paragraph here (the launcher reads it).
 
