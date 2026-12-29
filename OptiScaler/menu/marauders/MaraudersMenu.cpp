@@ -3911,6 +3911,9 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
                          InputFor(Config::Instance()->FGOutput.value_or_default()) == FGInput::Upscaler;
     const char* stopped = direct ? "off: needs OptiScaler upscaling" : "off: no upscaler running";
     part("Frame generation", starved ? stopped : outputs[std::clamp(host->fgRunning, 0, 5)]);
+    // What is in use now, not what is chosen: whose timing is listened to, and what cuts the delay
+    if (Live from, to; host->read && host->read("7893", from) && host->read("7897", to))
+        part("Low latency", (from.text + " to " + to.text).c_str());
     snprintf(text, sizeof(text), "%.1f ms, %.0f fps", host->frameMs, host->fps);
     part("Frame", text);
     if (x + u(110) <= end)
