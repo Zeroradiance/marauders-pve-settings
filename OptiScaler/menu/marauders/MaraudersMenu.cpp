@@ -1890,11 +1890,7 @@ static void Combo(const Item& item, ImVec2 at, float width, bool dis)
     auto parts = Parts(item.options, held);
     // AMD's versions are whatever its files offer
     if (strcmp(item.id, "4272") == 0 && host->ffxVersions != nullptr)
-    {
-        parts.clear();
-        for (const auto& version : *host->ffxVersions)
-            parts.push_back(version.c_str());
-    }
+        parts = *host->ffxVersions;
     const int chosen = Choice(item);
     Framed framed;
     ImGui::SetCursorScreenPos(at);
@@ -2665,6 +2661,24 @@ static const std::vector<const Entry*>& Search()
     return found;
 }
 
+// A result's name, with the first word searched for in orange
+static void Marked(ImDrawList* draw, ImVec2 at, float width, const std::string& label)
+{
+    std::stringstream in(Small(menu.query));
+    std::string word;
+    in >> word;
+    const auto found = word.empty() ? std::string::npos : Small(label).find(word);
+    if (found == std::string::npos || Ui::Measure(label.c_str(), 19, Weight::SemiBold).x > width)
+    {
+        Ui::TextCut(draw, at, width, C().bone, label.c_str(), 19, Weight::SemiBold);
+        return;
+    }
+    const std::string parts[] = { label.substr(0, found), label.substr(found, word.size()),
+                                  label.substr(found + word.size()) };
+    for (int i = 0; i < 3; i++)
+        at.x += Ui::Text(draw, at, i == 1 ? C().flare : C().bone, parts[i].c_str(), 19, Weight::SemiBold).x;
+}
+
 static void DrawResults(Canvas& canvas, bool enter)
 {
     const auto& hits = Search();
@@ -2697,11 +2711,12 @@ static void DrawResults(Canvas& canvas, bool enter)
         const auto hit = Ui::Area("hit", { canvas.x, canvas.y }, { canvas.w, height });
         ImGui::PopID();
         Line(canvas.draw, canvas.x, canvas.y, canvas.w, C().line);
-        if (hit.hovered || hit.focused)
+        if (hit.hovered || hit.focused || i == 0)
             Ui::Box(canvas.draw, { canvas.x, canvas.y }, { canvas.w, height }, C().on);
+        if (i == 0)
+            canvas.draw->AddRectFilled({ canvas.x, canvas.y }, { canvas.x + u(4), canvas.y + height }, C().flare);
         const float left = canvas.w - u(330 + 150 + 32);
-        Ui::TextCut(canvas.draw, { canvas.x + u(10), canvas.y + u(4) }, left, C().bone, entry.label.c_str(), 19,
-                    Weight::SemiBold);
+        Marked(canvas.draw, { canvas.x + u(10), canvas.y + u(4) }, left, entry.label);
         Ui::TextCut(canvas.draw, { canvas.x + u(10), canvas.y + u(29) }, left, C().dim, entry.help.c_str(), 15);
         Ui::TextCut(canvas.draw, { canvas.x + left + u(16), canvas.y + u(16) }, u(330), C().dim, entry.where.c_str(),
                     15);
@@ -3127,7 +3142,7 @@ static void ResetEveryday()
 }
 
 // The last frames as a line
-static float Graph(ImDrawList* draw, float x, float y, const float* values, int count)
+static float Graph(ImDrawList* draw, float x, float y, const float* values, int count, float narrowest = 4.0f)
 {
     float least = values[0];
     float most = values[0];
@@ -3136,7 +3151,7 @@ static float Graph(ImDrawList* draw, float x, float y, const float* values, int 
         least = std::min(least, values[i]);
         most = std::max(most, values[i]);
     }
-    const float span = std::max(most - least, 4.0f);
+    const float span = std::max(most - least, narrowest);
     const float height = u(24);
     ImVec2 points[46];
     count = std::min(count, 46);
@@ -3172,10 +3187,18 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
     snprintf(text, sizeof(text), "%.1f ms, %.0f fps", host->frameMs, host->fps);
     part("Frame", text);
     x += Graph(draw, x, y, host->frames, 46) + u(20);
-    if (host->upscalerMs >= 0.0f && x < at.x + width - u(170))
+    // Its last times, one a frame while the menu is open
+    static float times[46] {};
+    if (host->upscalerMs >= 0.0f)
     {
-        snprintf(text, sizeof(text), "%.2f ms", host->upscalerMs);
-        part("Upscaler", text);
+        std::copy(times + 1, times + 46, times);
+        times[45] = host->upscalerMs;
+        if (x < at.x + width - u(280))
+        {
+            snprintf(text, sizeof(text), "%.2f ms", host->upscalerMs);
+            part("Upscaler", text);
+            Graph(draw, x, y, times, 46, 0.2f);
+        }
     }
 
     // What waits, what went wrong, and the buttons
