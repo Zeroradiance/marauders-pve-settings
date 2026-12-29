@@ -3330,7 +3330,7 @@ static void DrawSubBar(ImDrawList* draw, ImVec2 at)
     Line(draw, at.x, at.y + height - 1.0f, width, C().line);
 
     static constexpr std::pair<const char*, const char*> about[TabCount] = {
-        { "How the game looks.", "Only on this PC." },
+        { "Upscaling and picture settings for this PC.", "" },
         { "How smooth it runs.", "Only on this PC." },
         { "How hard the raid is.",
           "The host's settings count for everyone. Changes count from the next game start, unless marked." },
