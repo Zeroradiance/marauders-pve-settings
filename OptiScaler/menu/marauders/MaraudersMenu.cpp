@@ -129,6 +129,8 @@ struct MenuState
     float dragLow = 0.0f;
     float dragHigh = 0.0f;
     const Item* help = nullptr; // Pointed at, for the help line
+    std::string typing;         // The text box being typed in
+    char typed[260] {};
     bool pad = false;
     bool focusFind = false;
     bool scrollTop = false;
@@ -301,11 +303,20 @@ static bool SizeOverridden()
            config->QualityRatioOverrideEnabled.value_or_default();
 }
 
+// Is it OptiScaler's code that holds the item, not a plain value
+static bool IsLive(const Item& item, Live& live)
+{
+    return item.row == nullptr && host->read && host->read(item.id, live);
+}
+
 // The number the item holds now
 static double Raw(const Item& item)
 {
     if (item.row != nullptr)
         return item.row->type == 'o' ? store.Choice(*item.row) : store.Number(*item.row);
+    Live live;
+    if (IsLive(item, live))
+        return live.value;
     if (item.cfg != nullptr)
         return item.cfg->get();
     return item.usual;
@@ -363,6 +374,10 @@ static int Choice(const Item& item)
     if (item.row != nullptr)
         return store.Choice(*item.row);
 
+    Live live;
+    if (IsLive(item, live))
+        return std::isnan(live.value) ? -1 : (int) live.value;
+
     if (item.cfg != nullptr)
     {
         const double value = item.cfg->get();
@@ -393,7 +408,8 @@ static bool Built(const Item& item)
     for (const auto id : specials)
         if (strcmp(item.id, id) == 0)
             return true;
-    return item.cfg != nullptr;
+    Live live;
+    return item.cfg != nullptr || IsLive(item, live);
 }
 
 // Why an item does nothing now. dead: it is dimmed.
@@ -662,6 +678,14 @@ static void After(const Item& item, Change& change)
 
 static void SetNumber(const Item& item, double value)
 {
+    Live live;
+    if (IsLive(item, live))
+    {
+        host->write(item.id, value);
+        Changed();
+        return;
+    }
+
     auto change = Before(item);
     if (item.row != nullptr)
         store.SetNumber(*item.row, (float) value);
@@ -719,6 +743,14 @@ static void SetChoice(const Item& item, int index)
         static const Pick picks[] = { Pick::Fsr4, Pick::Fsr3, Pick::XeSS, Pick::Fsr2, Pick::DLSS };
         if (index >= 0 && index < 5 && host->pick(picks[index]))
             Changed();
+        return;
+    }
+
+    Live live;
+    if (IsLive(item, live))
+    {
+        host->write(item.id, index);
+        Changed();
         return;
     }
 
@@ -1800,7 +1832,15 @@ static bool ButtonBuilt(const Item& item)
     for (const auto id : ids)
         if (strcmp(item.id, id) == 0)
             return true;
-    return false;
+    Live live;
+    return IsLive(item, live);
+}
+
+// A button OptiScaler holds that has nothing to do now
+static bool ButtonOff(const Item& item)
+{
+    Live live;
+    return IsLive(item, live) && !live.usable;
 }
 
 static void ResetCard(const char* page, const char* title)
@@ -1866,6 +1906,11 @@ static void Press(const Item& item)
         store.Touch(item.row->key);
     else if (id == "f9-again" && item.row != nullptr)
         store.Remove(item.row->key);
+    else if (Live live; IsLive(item, live))
+    {
+        host->write(id, 1);
+        Changed();
+    }
 }
 
 // ImGui's own list, text box and colour, in the menu's font
@@ -1891,6 +1936,13 @@ static void Combo(const Item& item, ImVec2 at, float width, bool dis)
     // AMD's versions are whatever its files offer
     if (strcmp(item.id, "4272") == 0 && host->ffxVersions != nullptr)
         parts = *host->ffxVersions;
+    Live live;
+    if (IsLive(item, live) && !live.options.empty())
+    {
+        parts.clear();
+        for (const auto& option : live.options)
+            parts.push_back(option.c_str());
+    }
     const int chosen = Choice(item);
     Framed framed;
     ImGui::SetCursorScreenPos(at);
@@ -1914,7 +1966,9 @@ static void Combo(const Item& item, ImVec2 at, float width, bool dis)
 
 static void Colour(const Item& item, ImVec2 at, bool dis)
 {
-    const auto value = item.cfg->get();
+    Live live;
+    const bool held = IsLive(item, live);
+    const double value = held ? live.value : item.cfg->get();
     const unsigned rgb = std::isnan(value) ? 0 : (unsigned) value;
     float colour[3] = { ((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f };
     Framed framed;
@@ -1925,9 +1979,73 @@ static void Colour(const Item& item, ImVec2 at, bool dis)
         unsigned out = 0;
         for (const float part : colour)
             out = (out << 8) | (unsigned) std::lround(std::clamp(part, 0.0f, 1.0f) * 255.0f);
-        item.cfg->set(out);
+        if (held)
+            host->write(item.id, out);
+        else
+            item.cfg->set(out);
         Changed();
     }
+    ImGui::EndDisabled();
+}
+
+// OptiScaler's ready colours side by side, the one in use has a ring
+static void Swatches(const Item& item, const Live& live, ImVec2 at, float width, bool dis, bool& hovered)
+{
+    const int count = (int) live.swatches.size();
+    if (count == 0)
+        return;
+    auto draw = ImGui::GetWindowDrawList();
+    const float gap = u(3);
+    const float side = std::floor((width - gap * (float) (count - 1)) / (float) count);
+    ImGui::BeginDisabled(dis);
+    for (int i = 0; i < count; i++)
+    {
+        const unsigned rgb = live.swatches[i];
+        const ImVec2 from { at.x + (side + gap) * (float) i, at.y + std::floor((u(32) - side) * 0.5f) };
+        const ImVec2 to { from.x + side, from.y + side };
+        ImGui::SetCursorScreenPos(from);
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("s", { side, side }))
+        {
+            host->write(item.id, i);
+            Changed();
+        }
+        hovered |= ImGui::IsItemHovered() || ImGui::IsItemFocused();
+        ImGui::PopID();
+        const ImU32 colour = IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, dis ? 90 : 255);
+        draw->AddRectFilled(from, to, colour);
+        if (live.value == (double) i)
+            draw->AddRect(from, to, C().bone, 0.0f, 0, u(2));
+    }
+    ImGui::EndDisabled();
+}
+
+// A typed number or text. It counts on Enter or when the box is left.
+static void TextBox(const Item& item, const Live& live, ImVec2 at, float width, bool dis)
+{
+    Framed framed;
+    const bool typing = menu.typing == item.id;
+    char shown[sizeof(menu.typed)] {};
+    snprintf(shown, sizeof(shown), "%s", live.text.c_str());
+    ImGui::SetCursorScreenPos(at);
+    ImGui::SetNextItemWidth(width);
+    ImGui::BeginDisabled(dis);
+    ImGui::InputText("##t", typing ? menu.typed : shown, sizeof(menu.typed),
+                     item.type == 'i' ? ImGuiInputTextFlags_CharsDecimal : ImGuiInputTextFlags_None);
+    if (ImGui::IsItemActivated())
+    {
+        menu.typing = item.id;
+        memcpy(menu.typed, shown, sizeof(shown));
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit() && menu.typing == item.id)
+    {
+        host->writeText(item.id, menu.typed);
+        Changed();
+    }
+    if (ImGui::IsItemDeactivated())
+        menu.typing.clear();
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused())
+        menu.help = &item;
     ImGui::EndDisabled();
 }
 
@@ -1987,14 +2105,22 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
     else if (!Built(item) && item.type != 'p' && item.type != 'f' && item.type != 'b')
     {
         dead = true;
-        if (!cardDead)
+        if (!cardDead && !why.dead)
             note = "Not built yet";
     }
     if (item.row != nullptr && !store.Found())
         dead = true;
+    Live live;
+    const bool held = IsLive(item, live);
+    if (held && !live.usable)
+    {
+        dead = true;
+        if (live.note != nullptr && !cardDead)
+            note = live.note;
+    }
     dead |= cardDead;
 
-    const bool check = item.type == 'c' || item.type == 'r' || item.type == 'R';
+    const bool check = item.type == 'c' || item.type == 'r' || item.type == 'R' || item.type == 'W';
     // Debug's buttons sit where the other controls do
     const float controlWidth = check ? 0.0f : u(226);
     const float lead = check ? u(32) : 0.0f;
@@ -2048,6 +2174,7 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
     case 'c':
     case 'r':
     case 'R':
+    case 'W':
     {
         const std::string id = item.id;
         auto config = Config::Instance();
@@ -2121,7 +2248,7 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         KeyControl(item, { cx, middle - u(16) }, controlWidth, u(32));
         break;
     case 'C':
-        if (item.cfg != nullptr)
+        if (item.cfg != nullptr || held)
             Colour(item, { cx + controlWidth - u(52), middle - u(16) }, dead);
         break;
     case 'I':
@@ -2151,7 +2278,9 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         const std::string id = item.id;
         std::string shown = "Not built yet";
         bool built = true;
-        if (id == "modenow")
+        if (held)
+            shown = live.text;
+        else if (id == "modenow")
             shown = host->drawing ? host->upscalerName : "Default";
         else if (id == "4096")
             shown = host->drawing ? host->shownAt : "Nothing is being enlarged";
@@ -2174,9 +2303,14 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
     }
     case 't':
     case 'i':
+        if (held)
+            TextBox(item, live, { cx, middle - u(16) }, controlWidth, dead);
+        else
+            Ui::Box(draw, { cx, middle - u(16) }, { controlWidth, u(32) }, C().back, C().line);
+        break;
     case 'w':
-    case 'W':
-        Ui::Box(draw, { cx, middle - u(16) }, { controlWidth, u(32) }, C().back, C().line);
+        if (held)
+            Swatches(item, live, { cx, middle - u(16) }, controlWidth, dead, hovered);
         break;
     default:
         break;
@@ -2362,6 +2496,40 @@ static void DrawTable(Canvas& canvas, const Card& card, bool dead)
     }
 }
 
+// The pictures without HUD that OptiFG found, each can be left out
+static void DrawHudless(Canvas& canvas, const Card& card, bool dead)
+{
+    Live live;
+    if (!host->read || !host->read("11968", live) || live.options.empty())
+        Paragraph(canvas, "None found yet", C().dim, 15);
+
+    for (int i = 0; i < (int) live.options.size(); i++)
+    {
+        const bool used = i < (int) live.swatches.size() && live.swatches[i] != 0;
+        ImGui::PushID(i);
+        Ui::TextCut(canvas.draw, { canvas.x, canvas.y + u(6) }, canvas.w - u(130), used && !dead ? C().bone : C().off,
+                    live.options[i].c_str(), 16);
+        if (Ui::Button("use", { canvas.x + canvas.w - u(120), canvas.y }, { u(120), u(32) },
+                       used ? "Disable" : "Enable", 16, dead))
+        {
+            host->write("11983", i);
+            Changed();
+        }
+        ImGui::PopID();
+        canvas.y += u(36);
+    }
+
+    const Item* clear = ItemOf(card, "11994");
+    if (clear != nullptr)
+    {
+        ImGui::PushID(clear->id);
+        if (Ui::Button("b", { canvas.x, canvas.y }, { u(100), u(32) }, clear->label, 18, dead || live.options.empty()))
+            host->write("11994", 1);
+        ImGui::PopID();
+        canvas.y += u(32);
+    }
+}
+
 // A box of a page: a line, its title, its settings in two columns, its buttons at the foot
 static void DrawCard(Canvas& canvas, const Card& card, bool debug)
 {
@@ -2393,6 +2561,13 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
     if (why.text() != nullptr)
         Paragraph(canvas, why.text(), C().flare, 15);
     canvas.y += u(7);
+
+    if (strcmp(card.kind, "hudless") == 0)
+    {
+        DrawHudless(canvas, card, dead);
+        canvas.y += u(14);
+        return;
+    }
 
     if (*card.kind != 0)
     {
@@ -2429,7 +2604,7 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
             const float bw = u(120);
             ImGui::PushID(item.id);
             if (Ui::Button("do", { x + width - bw, canvas.y + u(2) }, { bw, u(32) }, built ? "Go" : "Not built yet", 16,
-                           !built || !store.Found()))
+                           !built || ButtonOff(item) || !store.Found()))
                 Press(item);
             ImGui::PopID();
         }
@@ -2463,7 +2638,7 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
             const bool built = ButtonBuilt(item);
             unbuilt |= !built;
             bool hovered = false;
-            const bool off = !built || dead || (item.row != nullptr && !store.Found());
+            const bool off = !built || dead || ButtonOff(item) || (item.row != nullptr && !store.Found());
             ImGui::PushID(item.id);
             if (Ui::Button("b", { x, canvas.y }, { bw, u(32) }, item.label, 18, off, &hovered))
                 Press(item);

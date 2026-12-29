@@ -26,6 +26,11 @@ class ScopedID
 
 struct ImGuiWindow;
 
+namespace Marauders
+{
+struct Live;
+}
+
 // Draws a group box around everything drawn while it is alive. Nothing is drawn when it stays empty
 class ScopedCard
 {
@@ -217,6 +222,10 @@ class MenuCommon
     // Marauders PvE menu (menu/marauders), drawn in place of the header, tabs and footer
     static void RenderMarauders(RenderMenuContext& ctx);
     static bool PickMaraudersUpscaler(RenderMenuContext& ctx, int pick);
+    static void StartMipmapCalculator(RenderMenuContext& ctx);
+    static bool ReadMaraudersItem(RenderMenuContext& ctx, const std::string& id, Marauders::Live& live);
+    static void WriteMaraudersItem(RenderMenuContext& ctx, const std::string& id, double value);
+    static void WriteMaraudersText(RenderMenuContext& ctx, const std::string& id, const std::string& text);
     static void PlotLinesWithRange(const char* label, float (*values_getter)(void* data, int idx), void* data,
                                    int values_count, int values_offset, const char* overlay_text, ImVec2 graph_size,
                                    float padding);

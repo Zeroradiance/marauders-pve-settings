@@ -20,6 +20,17 @@ enum class Pick
     Other,
 };
 
+// A setting or line that is no plain value of OptiScaler's file
+struct Live
+{
+    double value = 0.0;               // A switch, a number, the place in a list, 0xRRGGBB. Not a number: none set
+    std::string text;                 // What a text box or a shown line holds
+    std::vector<std::string> options; // Of a list, empty: the item's own. Of a table, its lines
+    std::vector<unsigned> swatches;   // Ready colours, 0xRRGGBB
+    const char* note = nullptr;       // Why it does nothing now
+    bool usable = true;
+};
+
 // What the menu asks of OptiScaler. Filled in by MenuCommon, so OptiScaler's own code stays where it is.
 struct Host
 {
@@ -49,6 +60,10 @@ struct Host
     std::function<void()> reinit;    // Makes the upscaler anew
     std::function<void()> fgChanged; // Frame generation takes a new setting
     std::function<std::string(int)> keyName;
+    // By the id of an item. False for one OptiScaler has nothing behind.
+    std::function<bool(const std::string& id, Live& live)> read;
+    std::function<void(const std::string& id, double value)> write; // 1 for a button
+    std::function<void(const std::string& id, const std::string& text)> writeText;
     std::function<void(bool)> captureKey; // Starts or ends waiting for a key
     std::function<int()> capturedKey;     // 0 while none was pressed
     // The Status page, by the label of a line: a text, or for a lamp "1" lit, "w" lit as a warning, "0" dark.

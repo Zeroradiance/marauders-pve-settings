@@ -515,9 +515,8 @@ static const Card cards_size[] = {
 };
 static const Item items_textures_0[] = {
     { "10275", 's', "Mipmap Bias", "Below 0 = sharper, busier textures. Above 0 = softer, calmer", "", -15.0f, 15.0f, 0.015f, 0.0f, "%.6f", "", "Off", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasOverride>::cfg, 0, false },
-    { "10328", 'b', "Set", "Uses the value set here", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "10341", 'b', "Reset", "Back to default", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "10355", 'b', "Calculate Mipmap Bias", "Opens the calculator below", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "10355", 'b', "Calculate Mipmap Bias", "Starts the calculator below over from your screen's width", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "10287", 'c', "MB Fixed Override", "The same value for every texture", "n:mip", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasFixedOverride>::cfg, 0, false },
     { "10303", 'c', "MB Scale Override", "Multiplies the game's value instead of adding to it", "n:mip", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasScaleOverride>::cfg, 0, false },
     { "10316", 'c', "MB Override All Textures", "Changes every texture, not only the ones the game sharpened", "n:mip", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::MipmapBiasOverrideAll>::cfg, 0, false },
@@ -530,7 +529,6 @@ static const Item items_textures_1[] = {
     { "11884", 's', "Upscaler Ratio", "Works the width out from a ratio", "", 1.0f, 3.0f, 0.01f, 1.5f, "%.2f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "11893", 's', "Mipmap Bias", "The value that fits", "", -15.0f, 0.0f, 0.0075f, -0.585f, "%.6f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "11911", 'b', "Use Value", "Puts the result in Mipmap Bias", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "11919", 'b', "Close", "Closes the calculator", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_textures_2[] = {
     { "10409", 'o', "Force Anisotropic Filtering", "Keeps floors sharp when seen at a slant. 16 is best and costs little", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Auto|1|2|4|8|16", values_10, nullptr, nullptr, &Of<&Config::AnisotropyOverride>::cfg, 0, false },
@@ -666,7 +664,6 @@ static const Item items_rate_0[] = {
 };
 static const Item items_rate_1[] = {
     { "7790", 's', "FPS Limit", "Holds the game to this many frames a second. 0 = no limit. The same as FPS Limit under Basic", "", 0.0f, 200.0f, 1.0f, 0.0f, "%.0f", "", "None", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FramerateLimit>::cfg, 0, false },
-    { "7792", 'b', "Apply Limit", "Uses the limit set here", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7799", 'b', "Reset Limit", "Takes the limit off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7773", 'p', "Current method", "What is holding the frame rate now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
@@ -789,15 +786,13 @@ static const Item items_optifg_2[] = {
 };
 static const Item items_optifg_3[] = {
     { "11968", 'p', "1a2b3c4d, 2560x1440", "A picture without HUD that was found, and how often", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "11983", 'b', "Disable", "Leaves this one out", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "11994", 'b', "Clear", "Empties the list", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "12002", 'b', "Close", "Closes the list", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Card cards_optifg[] = {
     { "OptiFG settings", "n:optifg", "", items_optifg_0, (int) std::size(items_optifg_0) },
     { "Advanced", "n:optifg", "", items_optifg_1, (int) std::size(items_optifg_1) },
     { "Tracking", "n:optifg", "", items_optifg_2, (int) std::size(items_optifg_2) },
-    { "HUDless resources (list made by FG Create List)", "n:optifg", "", items_optifg_3, (int) std::size(items_optifg_3) },
+    { "HUDless resources (list made by FG Create List)", "n:optifg", "hudless", items_optifg_3, (int) std::size(items_optifg_3) },
 };
 static const Item items_fsrfg_0[] = {
     { "5887", 'o', "FFX FG Version", "Which version of AMD's frame generation", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 4.0.0|FSR 3.1.6", values_7, nullptr, nullptr, &Of<&Config::FfxFGIndex>::cfg, 0, false },
@@ -862,7 +857,6 @@ static const Item items_dlssg_0[] = {
     { "6397", 'm', "Frame Gen", "2X = one made frame after each drawn one, 3X two, 4X three", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Off|2X|3X|4X", nullptr, nullptr, nullptr, &Of<&Config::FGDLSSGInterpolationCount>::cfg, 0, false },
     { "6407", 'c', "Force Dynamic MFG", "Changes the number of made frames by itself to hold a target", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGDLSSGForceDMFG>::cfg, 0, false },
     { "6416", 's', "DMFG FPS Target", "The frame rate it aims for", "", 0.0f, 200.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGDLSSGFramerateTargetDMFG>::cfg, 0, false },
-    { "6420", 'b', "Apply Target", "Uses that target", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "6427", 'b', "Reset Target", "Takes the target off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "6440", 'c', "Use Game's Reflex Markers", "Uses the game's own timing marks", "x:the game sends none", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGDLSSGUseGamesReflexMarkers>::cfg, 0, false },
 };

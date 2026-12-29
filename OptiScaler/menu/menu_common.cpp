@@ -313,6 +313,62 @@ static const std::pair<const char*, const char*> overlayFonts[] = {
     { "Impact", "impact.ttf" },
 };
 
+// Ready made overlay looks, as the text of a settings code: what a preset doesn't list goes back to the default
+struct OverlayPreset
+{
+    const char* name;
+    const char* tip;
+    const char* settings;
+};
+
+static const OverlayPreset overlayPresets[] = {
+    { "Default", "OptiScaler's overlay: every row with the graphs, grey labels with a shadow", "" },
+    { "Classic", "OptiScaler's earlier overlay: just the FPS in white, no shadow",
+      "LabelColor=0xFFFFFF;Shadow=0;Rounding=2" },
+    { "Afterburner", "As MSI Afterburner: Unispace Bold, orange labels, outlined, no background",
+      "OverlaysUseTheme=false;Type=3;CompactLabels=true;Font=unispace bd.ttf;Alpha=0;Rounding=0;"
+      "LabelColor=0xFF9C00;ValueColor=0xFFFFFF;GraphColor=0xFF9C00;Shadow=2;ShadowStrength=0.5;"
+      "ShadowColor=0x000000;UpdateInterval=500" },
+    { "Strip", "A strip at the top center: Bahnschrift, FPS and upscaler time in orange on a dark panel",
+      "Pos=4;Type=7;Horizontal=true;Rows=fps,-upscale,-frametime,-frametimegraph,upscaler,"
+      "-upscalergraph,-lowlatency;FpsRow=2;UpdateInterval=250;Alpha=0.35;Font=bahnschrift.ttf;"
+      "LetterSpacing=0.5;LabelScale=0.85;ValueScale=1.1;LabelColor=0xFFFFFF;ValueColor=0xFF9A00;"
+      "GraphColor=0x00E5FF;BGColor=0x0A0F14;Rounding=10;HideAverages=true" },
+    { "Lemon zest", "A winning submission from user Voodoo: a top center strip in Unispace Bold, lime values",
+      "Pos=4;Type=7;Horizontal=true;Rows=upscale,-frametime,-frametimegraph,fps,upscaler,"
+      "-upscalergraph,-lowlatency;FpsRow=1;Alpha=0.12;Font=unispace bd.ttf;ValueColor=0xC9DF21;"
+      "ShadowStrength=0.59;ShadowColor=0x866767;Rounding=7;HideAverages=true" },
+};
+
+// Same presets for the accent and the background
+static constexpr std::pair<const char*, ImVec4> themePresets[] = {
+    { "Blue", { 0.00f, 0.40f, 0.77f, 1.0f } },   { "Teal", { 0.00f, 1.00f, 0.91f, 1.0f } },
+    { "Gray", { 0.54f, 0.54f, 0.54f, 1.0f } },   { "Yellow", { 1.00f, 0.89f, 0.00f, 1.0f } },
+    { "Green", { 0.25f, 1.00f, 0.00f, 1.0f } },  { "Red", { 1.00f, 0.00f, 0.00f, 1.0f } },
+    { "Orange", { 1.00f, 0.52f, 0.00f, 1.0f } }, { "Purple", { 0.576f, 0.00f, 1.00f, 1.0f } },
+};
+
+static void ResetOverlayAppearance(Config* config)
+{
+    config->FpsOverlayCompactLabels.reset();
+    config->FpsOverlayFont.reset();
+    config->FpsOverlayFontSize.reset();
+    config->FpsOverlayLetterSpacing.reset();
+    config->FpsOverlayUpdateInterval.reset();
+    config->FpsOverlayLabelColor.reset();
+    config->FpsOverlayValueColor.reset();
+    config->FpsOverlayLabelScale.reset();
+    config->FpsOverlayValueScale.reset();
+    config->FpsOverlayGraphColor.reset();
+    config->FpsOverlayBGColor.reset();
+    config->FpsOverlayShadowType.reset();
+    config->FpsOverlayShadowStrength.reset();
+    config->FpsOverlayShadowColor.reset();
+    config->FpsOverlayGraphHeight.reset();
+    config->FpsOverlayRounding.reset();
+    config->FpsOverlayAlpha.reset();
+}
+
 // FPS overlay rows, FpsOverlayRows lists their keys. A graph row follows its text row.
 enum OverlayRow : int
 {
@@ -9251,22 +9307,15 @@ void MenuCommon::RenderThemeSettings(RenderMenuContext& ctx)
             return;
         }
 
-        static constexpr std::pair<const char*, ImVec4> presets[] = {
-            { "Blue", { 0.00f, 0.40f, 0.77f, 1.0f } },   { "Teal", { 0.00f, 1.00f, 0.91f, 1.0f } },
-            { "Gray", { 0.54f, 0.54f, 0.54f, 1.0f } },   { "Yellow", { 1.00f, 0.89f, 0.00f, 1.0f } },
-            { "Green", { 0.25f, 1.00f, 0.00f, 1.0f } },  { "Red", { 1.00f, 0.00f, 0.00f, 1.0f } },
-            { "Orange", { 1.00f, 0.52f, 0.00f, 1.0f } }, { "Purple", { 0.576f, 0.00f, 1.00f, 1.0f } },
-        };
-
         // Row of clickable swatches, same presets for the accent and the background
         auto presetSwatches = [&](const char* id, auto& r, auto& g, auto& b)
         {
             const float size = ImGui::GetFrameHeight();
 
             ImGui::PushID(id);
-            for (const auto& [name, color] : presets)
+            for (const auto& [name, color] : themePresets)
             {
-                if (name != presets[0].first)
+                if (name != themePresets[0].first)
                     ImGui::SameLine(0.0f, 4.0f);
 
                 if (ImGui::ColorButton(name, toneMapColor(color), ImGuiColorEditFlags_NoTooltip, ImVec2(size, size)))
@@ -9615,47 +9664,20 @@ void MenuCommon::RenderFpsOverlaySettings(RenderMenuContext& ctx)
             // Ready made looks, as the text of a settings code: what a preset doesn't list goes back to the default
             SectionTitle("Presets");
 
-            struct OverlayPreset
-            {
-                const char* name;
-                const char* tip;
-                const char* settings;
-            };
-
-            static const OverlayPreset presets[] = {
-                { "Default", "OptiScaler's overlay: every row with the graphs, grey labels with a shadow", "" },
-                { "Classic", "OptiScaler's earlier overlay: just the FPS in white, no shadow",
-                  "LabelColor=0xFFFFFF;Shadow=0;Rounding=2" },
-                { "Afterburner", "As MSI Afterburner: Unispace Bold, orange labels, outlined, no background",
-                  "OverlaysUseTheme=false;Type=3;CompactLabels=true;Font=unispace bd.ttf;Alpha=0;Rounding=0;"
-                  "LabelColor=0xFF9C00;ValueColor=0xFFFFFF;GraphColor=0xFF9C00;Shadow=2;ShadowStrength=0.5;"
-                  "ShadowColor=0x000000;UpdateInterval=500" },
-                { "Strip", "A strip at the top center: Bahnschrift, FPS and upscaler time in orange on a dark panel",
-                  "Pos=4;Type=7;Horizontal=true;Rows=fps,-upscale,-frametime,-frametimegraph,upscaler,"
-                  "-upscalergraph,-lowlatency;FpsRow=2;UpdateInterval=250;Alpha=0.35;Font=bahnschrift.ttf;"
-                  "LetterSpacing=0.5;LabelScale=0.85;ValueScale=1.1;LabelColor=0xFFFFFF;ValueColor=0xFF9A00;"
-                  "GraphColor=0x00E5FF;BGColor=0x0A0F14;Rounding=10;HideAverages=true" },
-                { "Lemon zest",
-                  "A winning submission from user Voodoo: a top center strip in Unispace Bold, lime values",
-                  "Pos=4;Type=7;Horizontal=true;Rows=upscale,-frametime,-frametimegraph,fps,upscaler,"
-                  "-upscalergraph,-lowlatency;FpsRow=1;Alpha=0.12;Font=unispace bd.ttf;ValueColor=0xC9DF21;"
-                  "ShadowStrength=0.59;ShadowColor=0x866767;Rounding=7;HideAverages=true" },
-            };
-
-            const float presetCount = static_cast<float>(std::size(presets));
+            const float presetCount = static_cast<float>(std::size(overlayPresets));
             const float buttonWidth =
                 (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (presetCount - 1.0f)) /
                 presetCount;
 
-            for (size_t i = 0; i < std::size(presets); i++)
+            for (size_t i = 0; i < std::size(overlayPresets); i++)
             {
                 if (i > 0)
                     ImGui::SameLine();
 
-                if (ImGui::Button(presets[i].name, ImVec2(buttonWidth, 0.0f)))
-                    config->ApplyOverlaySettings(presets[i].settings);
+                if (ImGui::Button(overlayPresets[i].name, ImVec2(buttonWidth, 0.0f)))
+                    config->ApplyOverlaySettings(overlayPresets[i].settings);
 
-                ShowTooltip(presets[i].tip);
+                ShowTooltip(overlayPresets[i].tip);
             }
 
             SectionTitle("Layout");
@@ -9857,25 +9879,7 @@ void MenuCommon::RenderFpsOverlaySettings(RenderMenuContext& ctx)
             ImGui::Spacing();
 
             if (ImGui::Button("Reset Appearance"))
-            {
-                config->FpsOverlayCompactLabels.reset();
-                config->FpsOverlayFont.reset();
-                config->FpsOverlayFontSize.reset();
-                config->FpsOverlayLetterSpacing.reset();
-                config->FpsOverlayUpdateInterval.reset();
-                config->FpsOverlayLabelColor.reset();
-                config->FpsOverlayValueColor.reset();
-                config->FpsOverlayLabelScale.reset();
-                config->FpsOverlayValueScale.reset();
-                config->FpsOverlayGraphColor.reset();
-                config->FpsOverlayBGColor.reset();
-                config->FpsOverlayShadowType.reset();
-                config->FpsOverlayShadowStrength.reset();
-                config->FpsOverlayShadowColor.reset();
-                config->FpsOverlayGraphHeight.reset();
-                config->FpsOverlayRounding.reset();
-                config->FpsOverlayAlpha.reset();
-            }
+                ResetOverlayAppearance(config);
 
             ImGui::TreePop();
         }
@@ -12249,6 +12253,8 @@ bool MenuCommon::PickMaraudersUpscaler(RenderMenuContext& ctx, int pick)
     return true;
 }
 
+#include "marauders/OptiItems.inl"
+
 void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
 {
     auto& state = ctx.state;
@@ -12390,6 +12396,9 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
         lastKey = 0;
     };
     host.capturedKey = []() { return lastKey; };
+    host.read = [&ctx](const std::string& id, Marauders::Live& live) { return ReadMaraudersItem(ctx, id, live); };
+    host.write = [&ctx](const std::string& id, double value) { WriteMaraudersItem(ctx, id, value); };
+    host.writeText = [&ctx](const std::string& id, const std::string& text) { WriteMaraudersText(ctx, id, text); };
 
     Marauders::Draw(host);
 }
