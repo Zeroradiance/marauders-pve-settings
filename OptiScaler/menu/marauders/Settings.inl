@@ -337,7 +337,7 @@ static const Row row_304 = { "Features:FRAME_LOG", "Frame times in the log", "",
 static const Row row_305 = { "Features:DEBUG_MENU", "F9 opens this page", "", 'c', Keep::Tuning, "Features:DEBUG_MENU", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", 0.0f, "", "", When::Start };
 
 static const Item items_upscaler_0[] = {
-    { "pve-backend", 'o', "Upscaler backend", "OptiScaler is the default. Without OptiScaler, one of the upscalers built into our mod draws", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "OptiScaler|Without OptiScaler", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "pve-backend", 'o', "Upscaler backend", "OptiScaler is the default. Without it, our mod draws with AMD's or Intel's own files: no OptiScaler sharpening, custom size or upscaler-fed frame generation", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "OptiScaler|Without OptiScaler", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "pve-direct", 'o', "Upscaler", "Which of our mod's own upscalers draws", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 2.3|FSR 3.1|FSR 4|FSR 4 small model|XeSS", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "modenow", 'p', "In use now", "What is enlarging the picture now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };

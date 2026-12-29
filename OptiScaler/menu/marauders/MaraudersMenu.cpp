@@ -348,9 +348,6 @@ static bool WithoutOptiScaler()
     return store.Upscaler("route", "") == "builtin" || (mode != "dlss" && mode != "fsr31" && mode != "xess");
 }
 
-// Only the FSR 3.1 built into our mod for DirectX 11 is out of OptiScaler's sight. It takes over the others.
-static bool PastOptiScaler() { return WithoutOptiScaler() && UpscalerMode() == "fsr3" && !host->dx12; }
-
 static int FeedIndex()
 {
     const bool handed = Upscaling() && !WithoutOptiScaler();
@@ -390,6 +387,15 @@ static int DirectIndex()
 }
 
 static void SetDirect(int index) { store.SetUpscaler({ { "mode", kDirect[index] }, { "route", "builtin" } }); }
+
+// Without OptiScaler it never sees the upscaler at work, so it has nothing to say about it: our own choice is named
+static const char* DirectName()
+{
+    static const char* names[] = { "Our mod's FSR 2.3", "Our mod's FSR 3.1", "Our mod's FSR 4",
+                                   "Our mod's FSR 4 small model", "Our mod's XeSS" };
+    const int index = DirectIndex();
+    return index < 0 ? "Our mod's upscaler" : names[index];
+}
 
 static void SetBackend(bool without)
 {
@@ -768,19 +774,17 @@ static const char* Meeting(const Item& item, bool& dead)
             config->Sharpness.value_or_default() > 0.0f)
             return "Adds to the game's Sharpen, below. Use one";
     }
-    if (id == "pve-direct" && !PastOptiScaler())
-        return "OptiScaler is in the game and takes this one over: its own Upscaler choice draws";
     if (id == "4081" && WithoutOptiScaler())
     {
-        dead = PastOptiScaler();
-        return dead ? "Not used without OptiScaler" : "OptiScaler takes yours over, so this still draws";
+        dead = true;
+        return "Not used without OptiScaler";
     }
-    if (id == "scale" && SizeOverridden())
+    if (id == "scale" && SizeOverridden() && !WithoutOptiScaler())
     {
         dead = true;
         return "Override all, above, wins";
     }
-    if (id == "preset" && SizeOverridden())
+    if (id == "preset" && SizeOverridden() && !WithoutOptiScaler())
     {
         dead = true;
         return "Override all wins";
@@ -1450,8 +1454,9 @@ static void DrawPicture(Canvas& canvas)
     Paragraph(canvas, text, C().dim, 16);
     canvas.y += u(10);
 
+    const bool direct = WithoutOptiScaler(); // OptiScaler's own sizes and sharpening do not reach our upscalers
     const auto preset = store.Upscaler("preset", "quality");
-    const bool custom = menu.customSize || SizeOverridden() || !store.Upscaler("scale", "").empty();
+    const bool custom = (!direct && (menu.customSize || SizeOverridden())) || !store.Upscaler("scale", "").empty();
     char sizes[5][32] {};
     const char* names[5] {};
     const char* subs[5] {};
@@ -1467,7 +1472,9 @@ static void DrawPicture(Canvas& canvas)
     }
     names[4] = "Custom";
     float ratio = config->UpscaleRatioOverrideValue.value_or_default();
-    if (config->UpscaleRatioOverrideEnabled.value_or_default())
+    if (direct)
+        snprintf(sizes[4], sizeof(sizes[4]), "OptiScaler only");
+    else if (config->UpscaleRatioOverrideEnabled.value_or_default())
         snprintf(sizes[4], sizeof(sizes[4]), "%.0fx%.0f", display.x / ratio, display.y / ratio);
     else
         snprintf(sizes[4], sizeof(sizes[4]), "Any size");
@@ -1479,14 +1486,14 @@ static void DrawPicture(Canvas& canvas)
     canvas.y += u(74);
     if (pressed >= 0 && pressed < 4)
         PickQuality(pressed);
-    else if (pressed == 4)
+    else if (pressed == 4 && !direct)
     {
         if (off)
             PickQuality(1);
         PickCustom();
     }
 
-    if (config->UpscaleRatioOverrideEnabled.value_or_default() && !off)
+    if (config->UpscaleRatioOverrideEnabled.value_or_default() && !off && !direct)
     {
         canvas.y += u(12);
         const float lead = Ui::Measure("Shrink by", 19).x + u(16);
@@ -1547,12 +1554,13 @@ static void DrawPicture(Canvas& canvas)
 
     {
         ImGui::PushID("sharp");
+        const bool dis = off || direct;
         RowSpec spec { "sharp", "Sharpness", "0 is none" };
-        spec.dis = off;
-        spec.why = off ? "Needs an upscaler" : nullptr;
+        spec.dis = dis;
+        spec.why = off ? "Needs an upscaler" : direct ? "Not used without OptiScaler" : nullptr;
         const auto at = Row_(canvas, spec, u(28));
         float sharpness = config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() : 0.0f;
-        if (BarWithValue("sharp", at.at, at.width, sharpness, 0.0f, 1.0f, 0.01f, off,
+        if (BarWithValue("sharp", at.at, at.width, sharpness, 0.0f, 1.0f, 0.01f, dis,
                          [](float v) { return Number(std::round(v * 100.0f), 1.0f) + "%"; }))
         {
             config->OverrideSharpness = sharpness > 0.0f;
@@ -1730,6 +1738,8 @@ static void DrawRate(Canvas& canvas)
             spec.why = "Needs DirectX 12. Choose it below, then start the game again";
         else if (noUpscaler)
             spec.why = "Needs an upscaler: pick one under Graphics";
+        else if (WithoutOptiScaler() && InputFor(config->FGOutput.value_or_default()) == FGInput::Upscaler)
+            spec.why = "No frames Without OptiScaler with FG Input Upscaler. Change one of the two";
         else if (FrameMaker() != host->fgRunning)
             spec.why = FrameMaker() != 0 ? "Starts with the next game start" : "Stops with the next game start";
         else if (host->fgRunning != 0)
@@ -2561,9 +2571,11 @@ static float ItemCell(const Item& item, float x, float y, float w, bool cardDead
         if (held)
             shown = live.text;
         else if (id == "modenow")
-            shown = host->drawing ? host->upscalerName : "Default";
+            shown = WithoutOptiScaler() ? DirectName() : host->drawing ? host->upscalerName : "Default";
         else if (id == "4096")
-            shown = host->drawing ? host->shownAt : "Nothing is being enlarged";
+            shown = WithoutOptiScaler() ? "Not told without OptiScaler"
+                    : host->drawing     ? host->shownAt
+                                        : "Nothing is being enlarged";
         else if (id == "f9-rate" && item.row != nullptr)
             shown = store.LastLine(item.row->key);
         else
@@ -3812,8 +3824,9 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
         x += Ui::Text(draw, { x, y }, C().bone, value, 17).x + u(20);
     };
     char text[96];
-    part("", host->drawing ? host->upscalerName : "No upscaler");
-    if (host->drawing)
+    const bool direct = WithoutOptiScaler();
+    part("", direct ? DirectName() : host->drawing ? host->upscalerName : "No upscaler");
+    if (host->drawing && !direct)
         part("Render", host->drawsAt);
     part("DirectX", host->dx12 ? "12" : "11");
     static const char* outputs[] = { "Off", "FSR", "DLSS", "XeFG", "Reprojection", "Flip Meter" };
@@ -3824,7 +3837,7 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
         x += Graph(draw, x, y, host->frames, 46) + u(20);
     // Its last times, one a frame while the menu is open
     static float times[46] {};
-    if (host->upscalerMs >= 0.0f)
+    if (host->upscalerMs >= 0.0f && !direct)
     {
         std::copy(times + 1, times + 46, times);
         times[45] = host->upscalerMs;
