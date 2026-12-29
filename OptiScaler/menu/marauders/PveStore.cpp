@@ -4,6 +4,7 @@
 #include "MenuData.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +18,10 @@ static constexpr const char* TuningFile = "config/ai_tuning.txt";
 static constexpr const char* UpscalerFile = "config/upscaler.txt";
 static constexpr const char* LayerFile = "config/map_layers.txt";
 static constexpr double ReadEveryMs = 1000.0;
+
+static constexpr const char* SetFolder = "config/sets";
+// Raid settings kept in files of their own, saved with a set
+static constexpr const char* SetFiles[] = { "config/raid_length.txt", "config/gate_time.txt" };
 
 static std::string Trim(const std::string& text)
 {
@@ -145,6 +150,8 @@ bool Store::Write(const std::string& file, const std::string& text)
 
     // Whole or not at all: the mod reads these files at any moment
     const auto path = Path(file);
+    std::error_code made;
+    std::filesystem::create_directories(path.parent_path(), made);
     auto part = path;
     part += L".part";
     {
@@ -401,4 +408,94 @@ std::string Store::LastLine(const char* file)
     }
     return _texts[file] = last;
 }
+
+bool Store::Order(const std::string& order)
+{
+    Remove("bridge/crew_said");
+    return Write("bridge/crew_ask", order + "\n");
+}
+
+std::string Store::SetName(const std::string& typed)
+{
+    std::string name;
+    for (const char c : typed)
+    {
+        if (std::isalnum((unsigned char) c) || c == ' ' || c == '-' || c == '_')
+            name += c;
+    }
+    return Trim(name);
+}
+
+static std::string SetPath(const std::string& name) { return std::string(SetFolder) + "/" + name + ".txt"; }
+
+std::vector<std::string> Store::Sets()
+{
+    std::vector<std::string> names;
+    if (!Found())
+        return names;
+    std::error_code error;
+    for (std::filesystem::directory_iterator at(Path(SetFolder), error), end; !error && at != end; at.increment(error))
+    {
+        const auto& path = at->path();
+        if (path.extension() != L".txt")
+            continue;
+        // A file named by hand in another alphabet has no name we can write
+        const auto stem = path.stem().wstring();
+        if (std::all_of(stem.begin(), stem.end(), [](wchar_t c) { return c < 128; }))
+            names.emplace_back(stem.begin(), stem.end());
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+bool Store::SaveSet(const std::string& name)
+{
+    std::string text;
+    if (name.empty() || !ReadForChange(TuningFile, text))
+        return false;
+    if (!text.empty() && text.back() != '\n')
+        text += "\n";
+    for (const auto file : SetFiles)
+    {
+        std::string held;
+        if (!ReadForChange(file, held))
+            return false;
+        text += std::string("@") + file + "=" + Trim(held.substr(0, held.find('\n'))) + "\n";
+    }
+    return Write(SetPath(name), text);
+}
+
+bool Store::LoadSet(const std::string& name)
+{
+    std::string text;
+    if (name.empty() || !Exists(SetPath(name).c_str()) || !ReadForChange(SetPath(name), text))
+        return false;
+    std::stringstream in(text);
+    std::string tuning, line;
+    Lines files;
+    while (std::getline(in, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        const auto at = line.find('=');
+        if (!line.starts_with("@"))
+            tuning += line + "\n";
+        else if (at != std::string::npos)
+            files[line.substr(1, at - 1)] = line.substr(at + 1);
+    }
+    if (!Write(TuningFile, tuning))
+        return false;
+    // Only the files we save, whatever else a set names
+    for (const auto file : SetFiles)
+    {
+        const auto found = files.find(file);
+        if (found == files.end())
+            continue;
+        if (found->second.empty() ? !Remove(file) : !Write(file, found->second + "\n"))
+            return false;
+    }
+    return true;
+}
+
+bool Store::DeleteSet(const std::string& name) { return !name.empty() && Remove(SetPath(name).c_str()); }
 } // namespace Marauders

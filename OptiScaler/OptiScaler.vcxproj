@@ -566,6 +566,7 @@ copy NUL "$(SolutionDir)x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!" /Y
     <ClInclude Include="menu\marauders\MenuFonts.h" />
     <ClInclude Include="menu\marauders\MenuUi.h" />
     <ClInclude Include="menu\marauders\Settings.inl" />
+    <ClInclude Include="menu\marauders\CrewSets.inl" />
     <ClInclude Include="plugins\PluginApi.h" />
     <ClInclude Include="..\plugin_sdk\optiscaler_plugin.h" />
     <ClInclude Include="menu\menu_dx11.h" />

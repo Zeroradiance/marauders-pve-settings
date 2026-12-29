@@ -85,6 +85,19 @@ class Store
     bool Remove(const char* file);
     std::string LastLine(const char* file);
 
+    // A whole file as it is, looked at again with the rest
+    std::string Content(const std::string& file) { return Text(file); }
+
+    // An order for our stand-in, which asks the server for the crew. The last answer is taken away first.
+    bool Order(const std::string& order);
+
+    // Saved sets: the raid, crew and map settings under a name, in config/sets
+    static std::string SetName(const std::string& typed); // What can be a file's name, empty: nothing of it can
+    std::vector<std::string> Sets();
+    bool SaveSet(const std::string& name);
+    bool LoadSet(const std::string& name);
+    bool DeleteSet(const std::string& name);
+
     // Said when a file could not be written
     const std::string& Trouble() const { return _trouble; }
 

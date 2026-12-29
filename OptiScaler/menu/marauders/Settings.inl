@@ -1360,7 +1360,7 @@ static const Item items_presets_2[] = {
 };
 static const Card cards_presets[] = {
     { "Difficulty", "", "", items_presets_0, (int) std::size(items_presets_0) },
-    { "Yours", "", "", items_presets_1, (int) std::size(items_presets_1) },
+    { "Yours", "", "sets", items_presets_1, (int) std::size(items_presets_1) },
     { "Start over", "", "", items_presets_2, (int) std::size(items_presets_2) },
 };
 static const Item items_fight_0[] = {

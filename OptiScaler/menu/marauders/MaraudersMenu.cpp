@@ -14,6 +14,7 @@
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
+#include <json.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -93,6 +94,8 @@ enum class Popup
     Difficulty,
     Todo,
     ResetPage,
+    DeleteSet,
+    Dismiss,
 };
 
 struct Entry
@@ -122,7 +125,14 @@ struct MenuState
     std::vector<Waiting> waiting;
     Popup popup = Popup::None;
     bool popupOpen = false;
-    int asked = 0; // The difficulty waiting for a yes
+    int asked = 0;         // The difficulty waiting for a yes
+    std::string askedName; // The saved set or crewmate waiting for a yes
+    std::string askedId;
+    char setName[41] {};
+    std::string setNote;
+    double askedAt = 0.0; // The last crew order
+    bool asking = false;  // One was given since the game started: its answer may be shown
+    bool crewSilent = false;
     const char* keyWaiting = nullptr;
     bool customSize = false;
     std::string dragged; // The bar being moved
@@ -1713,48 +1723,6 @@ static void DrawRaid(Canvas& canvas)
               "Your gear is still lost. Not tried in the game yet");
 }
 
-// CREW -----------------------------
-static void DrawCrew(Canvas& canvas)
-{
-    canvas.y += u(12);
-    Paragraph(canvas, "Your crew", C().bone, 19, Weight::SemiBold);
-    canvas.y += u(6);
-    {
-        RowSpec spec { "crew-list", "Who comes, stays home, works the guns, or is let go", "" };
-        spec.why = "Not built yet. Use the crew list in the lobby";
-        spec.dis = true;
-        const auto at = Row_(canvas, spec, u(42));
-        Ui::Button("mem", at.at, { at.width, u(42) }, "Not built yet", 18, true);
-    }
-    {
-        RowSpec spec { "hire", "Looking for work", "" };
-        spec.why = "Not built yet. Hire in the lobby's crew list";
-        spec.dis = true;
-        const auto at = Row_(canvas, spec, u(42));
-        Ui::Button("hire", at.at, { at.width, u(42) }, "Not built yet", 18, true);
-    }
-
-    canvas.y += u(12);
-    Paragraph(canvas, "Orders", C().bone, 19, Weight::SemiBold);
-    canvas.y += u(6);
-    {
-        RowSpec spec { "crew-hold", "Your crew should", "" };
-        spec.why = "Not built yet. In a raid, press H";
-        spec.dis = true;
-        const auto at = Row_(canvas, spec, u(42));
-        Choices(at, "hold", { "Follow me", "Hold where they are" }, -1, 0, true);
-    }
-    {
-        RowSpec spec { "crew-goto", "Go where I aim", "" };
-        spec.why = "Not built yet. In a raid, press G";
-        spec.dis = true;
-        const auto at = Row_(canvas, spec, u(42));
-        Ui::Button("go", at.at, { u(200), u(42) }, "Go there", 18, true);
-    }
-    SliderRow(canvas, "Your crew:FOLLOW_NEAR", "How close they stay to you", "", nullptr);
-    SliderRow(canvas, "Your crew:BASE_HP", "Their health", "At level 1. Enemies have 100", nullptr);
-}
-
 // MAP AND HUD -----------------------------
 static void LookRow(Canvas& canvas, const char* id, const char* under)
 {
@@ -2011,6 +1979,8 @@ struct Framed
         ImGui::PopFont();
     }
 };
+
+#include "CrewSets.inl"
 
 static void Combo(const Item& item, ImVec2 at, float width, bool dis)
 {
@@ -2674,6 +2644,13 @@ static void DrawCard(Canvas& canvas, const Card& card, bool debug)
         return;
     }
 
+    if (strcmp(card.kind, "sets") == 0)
+    {
+        DrawSets(canvas);
+        canvas.y += u(14);
+        return;
+    }
+
     if (strcmp(card.kind, "lines") == 0)
     {
         DrawLines(canvas, card, dead);
@@ -2860,8 +2837,9 @@ static const std::vector<Entry>& Index()
         { TabRaid, "Loot:FLOOR_LOOT", "Floor loot", "", "floor" },
         { TabRaid, "Loot:BODY_LOOT", "Loot on bodies", "", "" },
         { TabRaid, "Features:KEEP_PROGRESS_ON_DEATH", "Keep contract progress when you die", "", "" },
-        { TabCrew, "crew-hold", "Hold, or follow you", "", "order" },
-        { TabCrew, "crew-goto", "Go where I aim", "", "order" },
+        { TabCrew, "crew-list", "Your crew", "Who comes, works the guns, or is let go", "dismiss gunner" },
+        { TabCrew, "hire", "Looking for work", "Hire a crewmate", "recruit" },
+        { TabCrew, "crew-orders", "Orders", "Hold, follow, go there", "order h g" },
         { TabMap, "Features:MINIMAP", "Minimap and full map", "", "" },
         { TabMap, "maplook", "Look", "", "theme hull chart scope" },
         { TabMap, "mapsize", "Small map size", "", "" },
@@ -3696,6 +3674,18 @@ static void DrawPopup()
             words = "Every setting on it goes back to default.";
             yes = "Reset it";
         }
+        else if (menu.popup == Popup::DeleteSet)
+        {
+            title = "Delete " + menu.askedName + "?";
+            words = "The saved set is gone for good. Your settings now stay as they are.";
+            yes = "Delete it";
+        }
+        else if (menu.popup == Popup::Dismiss)
+        {
+            title = "Let " + menu.askedName + " go?";
+            words = "They leave your crew for good.";
+            yes = "Let them go";
+        }
         else
         {
             title = "Waiting for the next game start";
@@ -3729,6 +3719,13 @@ static void DrawPopup()
         {
             if (menu.popup == Popup::Difficulty)
                 store.ApplyDifficulty(kDifficulties[menu.asked]);
+            else if (menu.popup == Popup::DeleteSet)
+            {
+                if (store.DeleteSet(menu.askedName))
+                    menu.setNote = "Deleted " + menu.askedName;
+            }
+            else if (menu.popup == Popup::Dismiss)
+                CrewOrder("dismiss " + menu.askedId);
             else if (menu.popup == Popup::ResetPage)
             {
                 if (menu.mode[menu.tab] == 0)
