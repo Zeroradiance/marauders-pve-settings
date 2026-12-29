@@ -840,7 +840,7 @@ static const Item items_xefg_0[] = {
     { "6260", 'o', "Rounding", "Which side of the target it may land on", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "At most target|Around target|At least target", values_8, nullptr, nullptr, &Of<&Config::FGXeFGRoundingDMFG>::cfg, 0, false },
     { "6272", 'c', "Allow 1X", "Makes none when the game is fast enough alone", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGXeFGDynamicAllow1X>::cfg, 0, false },
     { "6285", 'c', "Debug View", "Shows XeFG's working pictures", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGXeFGDebugView>::cfg, 0, false },
-    { "6301", 'c', "Force Borderless", "XeFG makes no frames in full screen, so it is held on while XeFG is the maker", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGXeFGForceBorderless>::cfg, 's', false },
+    { "6301", 'c', "Force Borderless", "XeFG makes no frames in full screen, so it is held on while XeFG is the FG Output", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGXeFGForceBorderless>::cfg, 's', false },
     { "6313", 'c', "UI Composition", "Leaves the HUD out of the made frames. Try it if a see-through HUD breaks up", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGXeFGUIComposition>::cfg, 0, false },
 };
 static const Item items_xefg_1[] = {
@@ -1716,10 +1716,10 @@ static const Page kPages[] = {
     { "rate", "latency", "Low latency", "Frames", "The delay between your mouse and the screen.", cards_latency, (int) std::size(cards_latency) },
     { "rate", "fg", "Frame generation", "Frames", "Puts made frames between the drawn ones. DirectX 12 only.", cards_fg, (int) std::size(cards_fg) },
     { "rate", "optifg", "OptiFG", "Frames", "How the HUD is kept out of the made frames.", cards_optifg, (int) std::size(cards_optifg) },
-    { "rate", "fsrfg", "FSR", "Makers", "Settings of FSR as the maker.", cards_fsrfg, (int) std::size(cards_fsrfg) },
-    { "rate", "xefg", "XeFG", "Makers", "Settings of XeFG as the maker.", cards_xefg, (int) std::size(cards_xefg) },
-    { "rate", "dlssg", "DLSS, Flip Meter", "Makers", "Settings of DLSS as the maker, and of the Flip Meter.", cards_dlssg, (int) std::size(cards_dlssg) },
-    { "rate", "reproj", "Reprojection", "Makers", "Moves the last picture with your mouse. Still being made by OptiScaler.", cards_reproj, (int) std::size(cards_reproj) },
+    { "rate", "fsrfg", "FSR", "FG Output", "Settings of FSR FG as FG Output.", cards_fsrfg, (int) std::size(cards_fsrfg) },
+    { "rate", "xefg", "XeFG", "FG Output", "Settings of XeFG as FG Output.", cards_xefg, (int) std::size(cards_xefg) },
+    { "rate", "dlssg", "DLSS, Flip Meter", "FG Output", "Settings of DLSSG as FG Output, and of the Flip Meter.", cards_dlssg, (int) std::size(cards_dlssg) },
+    { "rate", "reproj", "Reprojection", "FG Output", "Moves the last picture with your mouse. Still being made by OptiScaler.", cards_reproj, (int) std::size(cards_reproj) },
     { "rate", "overlay", "FPS Overlay", "On your screen", "What it shows and where.", cards_overlay, (int) std::size(cards_overlay) },
     { "rate", "look", "Its look", "On your screen", "Letters, colours and ready-made looks.", cards_look, (int) std::size(cards_look) },
     { "raid", "rules", "Rules", "The raid", "How the next raid is played.", cards_rules, (int) std::size(cards_rules) },
