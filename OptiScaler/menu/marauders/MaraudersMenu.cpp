@@ -3729,17 +3729,40 @@ static float Graph(ImDrawList* draw, float x, float y, const float* values, int 
     return u(110);
 }
 
+// What the foot's second row has to say
+static bool FootSpeaks() { return !store.Trouble().empty() || !menu.waiting.empty() || menu.pad; }
+
 static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
 {
     const float width = ImGui::GetWindowWidth();
     draw->AddRectFilled(at, { at.x + width, at.y + height }, C().rail);
     Line(draw, at.x, at.y, width, C().line);
 
+    // The buttons, at the right of the live line
+    const float by = at.y + u(8);
+    const float right = at.x + width - u(24);
+    const float closeWidth = Ui::Measure("Close", 19, Weight::SemiBold).x + u(48);
+    const bool close = Ui::CutButton("close", { right - closeWidth, by }, { closeWidth, u(38) }, "Close", 19, true);
+    float end = right - closeWidth - u(16);
+
+    const bool basic = menu.query[0] == 0 && menu.mode[menu.tab] == 0 && menu.tab != TabDebug;
+    if (basic)
+    {
+        const float resetWidth = Ui::Measure("Reset this page", 18).x + u(28);
+        if (Ui::Button("reset", { right - closeWidth - u(8) - resetWidth, by }, { resetWidth, u(38) },
+                       "Reset this page", 18))
+            menu.popup = Popup::ResetPage;
+        end -= resetWidth + u(8);
+    }
+
     // The live line
     float x = at.x + u(24);
-    const float y = at.y + u(10);
+    const float y = at.y + u(17);
     auto part = [&](const char* under, const char* value)
     {
+        const float wide = (*under != 0 ? Ui::Measure(under, 15).x + u(6) : 0.0f) + Ui::Measure(value, 17).x;
+        if (x + wide > end)
+            return;
         if (*under != 0)
             x += Ui::Text(draw, { x, y + u(2) }, C().dim, under, 15).x + u(6);
         x += Ui::Text(draw, { x, y }, C().bone, value, 17).x + u(20);
@@ -3753,38 +3776,24 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
     part("Frame generation", outputs[std::clamp(host->fgRunning, 0, 5)]);
     snprintf(text, sizeof(text), "%.1f ms, %.0f fps", host->frameMs, host->fps);
     part("Frame", text);
-    x += Graph(draw, x, y, host->frames, 46) + u(20);
+    if (x + u(110) <= end)
+        x += Graph(draw, x, y, host->frames, 46) + u(20);
     // Its last times, one a frame while the menu is open
     static float times[46] {};
     if (host->upscalerMs >= 0.0f)
     {
         std::copy(times + 1, times + 46, times);
         times[45] = host->upscalerMs;
-        if (x < at.x + width - u(280))
-        {
-            snprintf(text, sizeof(text), "%.2f ms", host->upscalerMs);
-            part("Upscaler", text);
+        snprintf(text, sizeof(text), "%.2f ms", host->upscalerMs);
+        part("Upscaler", text);
+        if (x + u(110) <= end)
             Graph(draw, x, y, times, 46, 0.2f);
-        }
     }
 
-    // What waits, what went wrong, and the buttons
-    const float ay = at.y + u(42);
-    const float right = at.x + width - u(24);
-    const float closeWidth = Ui::Measure("Close", 19, Weight::SemiBold).x + u(48);
-    const bool close = Ui::CutButton("close", { right - closeWidth, ay }, { closeWidth, u(38) }, "Close", 19, true);
-
-    const bool basic = menu.query[0] == 0 && menu.mode[menu.tab] == 0 && menu.tab != TabDebug;
-    if (basic)
-    {
-        const float resetWidth = Ui::Measure("Reset this page", 18).x + u(28);
-        if (Ui::Button("reset", { right - closeWidth - u(8) - resetWidth, ay }, { resetWidth, u(38) },
-                       "Reset this page", 18))
-            menu.popup = Popup::ResetPage;
-    }
-
+    // What waits and what went wrong, a row of its own
+    const float ay = at.y + u(50);
     float tx = at.x + u(24);
-    const float ty = ay + std::floor((u(38) - Ui::Measure("A", 16).y) * 0.5f);
+    const float ty = ay + std::floor((u(34) - Ui::Measure("A", 16).y) * 0.5f);
     if (!store.Trouble().empty())
         Ui::Text(draw, { tx, ty }, C().flare, store.Trouble().c_str(), 16);
     else if (!menu.waiting.empty())
@@ -3792,7 +3801,7 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
         const size_t count = menu.waiting.size();
         snprintf(text, sizeof(text), "%zu change%s for the next game start", count, count == 1 ? " waits" : "s wait");
         tx += Ui::Text(draw, { tx, ty }, C().flare, text, 16).x + u(10);
-        if (Ui::Button("show", { tx, ay + u(5) }, { u(70), u(28) }, "Show", 16))
+        if (Ui::Button("show", { tx, ay + u(3) }, { u(70), u(28) }, "Show", 16))
             menu.popup = Popup::Todo;
     }
     else if (menu.pad)
@@ -3802,14 +3811,12 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
                                                                      { "Y", "Find" } };
         for (const auto& [sign, words] : signs)
         {
-            draw->AddCircle({ tx + u(13), ay + u(19) }, u(12), C().dim);
-            Ui::TextCentred(draw, { tx, ay + u(7) }, { tx + u(26), ay + u(31) }, C().bone, sign, 14, Weight::SemiBold);
+            draw->AddCircle({ tx + u(13), ay + u(17) }, u(12), C().dim);
+            Ui::TextCentred(draw, { tx, ay + u(5) }, { tx + u(26), ay + u(29) }, C().bone, sign, 14, Weight::SemiBold);
             tx += u(32);
             tx += Ui::Text(draw, { tx, ty }, C().dim, words, 16).x + u(14);
         }
     }
-    else
-        Ui::Text(draw, { tx, ty }, C().dim, "Everything saves by itself", 16);
 
     if (close)
         host->close();
@@ -4001,8 +4008,9 @@ static void PadInput()
 // WHAT OPTISCALER CALLS -----------------------------
 static constexpr float kDesignWidth = 1280.0f;
 static constexpr float kHeader = 76.0f + 5.0f + 52.0f;
-static constexpr float kMiddle = 812.0f;
-static constexpr float kFoot = 90.0f;
+static constexpr float kMiddle = 848.0f;
+static constexpr float kFoot = 54.0f;
+static constexpr float kFootNote = 34.0f; // A second row, only while there is something to say
 
 static float ScaleFor(const ImVec2& screen, float userScale)
 {
@@ -4136,7 +4144,7 @@ void Draw(Host& given)
     DrawSubBar(draw, { at.x, at.y + u(76) + u(5) });
 
     const float top = at.y + u(76) + u(5) + u(52);
-    const float foot = u(kFoot);
+    const float foot = u(kFoot) + (FootSpeaks() ? u(kFootNote) : 0.0f);
     const float middle = at.y + size.y - foot - top;
     const bool advanced = !searching && menu.mode[menu.tab] == 1 && menu.tab != TabDebug;
     const Page* page = advanced ? CurrentPage() : nullptr;
