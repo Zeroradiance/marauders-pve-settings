@@ -1826,6 +1826,28 @@ static void DrawRate(Canvas& canvas)
             Changed();
         }
     }
+
+    {
+        // across the top, then across the bottom: as they sit on the screen
+        static const FpsOverlayPos places[] = { FpsOverlayPos_TopLeft,      FpsOverlayPos_TopCenter,
+                                                FpsOverlayPos_TopRight,     FpsOverlayPos_BottomLeft,
+                                                FpsOverlayPos_BottomCenter, FpsOverlayPos_BottomRight };
+        const bool shows = config->ShowFps.value_or_default();
+        RowSpec spec { "fpspos", "FPS Overlay Position", "The Mini Map is at the top left" };
+        spec.dis = !shows;
+        spec.why = shows ? nullptr : "Turn the FPS Overlay on first";
+        const auto at = Row_(canvas, spec, u(42));
+        int now = -1;
+        for (int i = 0; i < 6; i++)
+            now = config->FpsOverlayPosition.value_or_default() == places[i] ? i : now;
+        if (const int place = Choices(at, "fpspos", { "Top L", "Top C", "Top R", "Bottom L", "Bottom C", "Bottom R" },
+                                      now, 0, !shows);
+            place >= 0)
+        {
+            config->FpsOverlayPosition = places[place];
+            Changed();
+        }
+    }
 }
 
 // RAID -----------------------------
@@ -3034,6 +3056,7 @@ static const std::vector<Entry>& Index()
         { TabRate, "hud", "HUDFix", "Set by itself from the frame generation input", "hudfix ghost" },
         { TabRate, "dx", "DirectX", "", "11 12" },
         { TabRate, "fps", "FPS Overlay", "", "fps counter overlay" },
+        { TabRate, "fpspos", "FPS Overlay Position", "Which corner it sits in", "fps counter overlay corner move" },
         { TabRaid, "dif", "Difficulty", "", "easy normal hard" },
         { TabRaid, "length", "Raid length", "", "time" },
         { TabRaid, "gate", "Space gate arrives", "", "space gate" },
