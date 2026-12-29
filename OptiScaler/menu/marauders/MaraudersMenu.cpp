@@ -1,6 +1,6 @@
 // Marauders PvE menu, added to OptiScaler in 2026. GPL-3.0, like OptiScaler: see LICENSE.
 //
-// The design: seven tabs, each with an Everyday page and named Advanced pages. Everything saves by itself.
+// The design: seven tabs, each with a Basic page and named Advanced pages. Everything saves by itself.
 // Settings.inl holds what is on the Advanced pages, MenuUi the drawing.
 #include "pch.h"
 #include "MaraudersMenu.h"
@@ -167,7 +167,7 @@ static const Item* FindItem(const char* id)
     return nullptr;
 }
 
-// The settings of the Everyday pages, looked up once. The ids are string literals.
+// The settings of the Basic pages, looked up once. The ids are string literals.
 static const Item& ById(const char* id)
 {
     static std::vector<std::pair<const char*, const Item*>> known;
@@ -918,7 +918,7 @@ static bool BackButton(const char* id, float x, float y)
     return hit.pressed;
 }
 
-// EVERYDAY ROWS -----------------------------
+// BASIC ROWS -----------------------------
 struct RowSpec
 {
     const char* id = "";
@@ -2541,7 +2541,7 @@ static const std::vector<Entry>& Index()
         all.push_back({ std::move(label), std::move(where), std::move(help), std::move(words), tab, mode, page, row });
     };
 
-    struct Everyday
+    struct Basic
     {
         int tab;
         const char* row;
@@ -2549,7 +2549,7 @@ static const std::vector<Entry>& Index()
         const char* help;
         const char* more;
     };
-    static const Everyday everyday[] = {
+    static const Basic basic[] = {
         { TabPicture, "q", "Quality", "How large the game draws", "size preset native balanced performance custom" },
         { TabPicture, "up", "Upscaler", "What does the enlarging", "fsr dlss xess" },
         { TabPicture, "sharp", "Sharpness", "0 is none", "sharpen blurry" },
@@ -2584,7 +2584,7 @@ static const std::vector<Entry>& Index()
         { TabMenu, "10476", "Menu key", "Opens and closes this menu", "home insert" },
         { TabMenu, "10518", "Menu Scale", "", "scale" },
     };
-    for (const auto& entry : everyday)
+    for (const auto& entry : basic)
         add(entry.label, kTabNames[entry.tab], entry.help, entry.more, entry.tab, 0, "", entry.row);
     add("Credits and licence", "Menu, Credits", "", "gpl optiscaler source thanks", TabMenu, 2, "", "");
 
@@ -2705,7 +2705,7 @@ static void DrawResults(Canvas& canvas, bool enter)
     }
 
     char text[64];
-    snprintf(text, sizeof(text), "%zu found. Everyday settings come first", hits.size());
+    snprintf(text, sizeof(text), "%zu found. Basic settings come first", hits.size());
     Paragraph(canvas, text, C().dim, 16);
     canvas.y += u(8);
 
@@ -2748,7 +2748,7 @@ static void DrawResults(Canvas& canvas, bool enter)
 // THE FRAME -----------------------------
 static const char* const* ModeNames(int tab, int& count)
 {
-    static const char* usual[] = { "Everyday", "Advanced" };
+    static const char* usual[] = { "Basic", "Advanced" };
     static const char* debug[] = { "Test tools", "Fault finding" };
     static const char* own[] = { "This menu", "Advanced", "Credits" };
     count = tab == TabMenu ? 3 : 2;
@@ -3097,8 +3097,8 @@ static void DrawHelpLine(ImDrawList* draw, ImVec2 at, const Page& page)
         Ui::TextRight(draw, { at.x, at.y }, { at.x + width - u(24), at.y + height }, C().dim, usual.c_str(), 16);
 }
 
-// Back to the usual, what the Everyday page shows
-static void ResetEveryday()
+// Back to the usual, what the Basic page shows
+static void ResetBasic()
 {
     auto config = Config::Instance();
     auto reset = [](std::initializer_list<const char*> ids)
@@ -3214,8 +3214,8 @@ static void DrawFoot(ImDrawList* draw, ImVec2 at, float height)
     const float closeWidth = Ui::Measure("Close", 19, Weight::SemiBold).x + u(48);
     const bool close = Ui::CutButton("close", { right - closeWidth, ay }, { closeWidth, u(38) }, "Close", 19, true);
 
-    const bool everyday = menu.query[0] == 0 && menu.mode[menu.tab] == 0 && menu.tab != TabDebug;
-    if (everyday)
+    const bool basic = menu.query[0] == 0 && menu.mode[menu.tab] == 0 && menu.tab != TabDebug;
+    if (basic)
     {
         const float resetWidth = Ui::Measure("Reset this page", 18).x + u(28);
         if (Ui::Button("reset", { right - closeWidth - u(8) - resetWidth, ay }, { resetWidth, u(38) },
@@ -3339,7 +3339,7 @@ static void DrawPopup()
             else if (menu.popup == Popup::ResetPage)
             {
                 if (menu.mode[menu.tab] == 0)
-                    ResetEveryday();
+                    ResetBasic();
                 else if (const Page* page = CurrentPage())
                 {
                     for (int c = 0; c < page->count; c++)

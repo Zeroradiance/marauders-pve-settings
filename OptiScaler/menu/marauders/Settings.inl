@@ -342,7 +342,7 @@ static const Item items_upscaler_0[] = {
     { "modenow", 'p', "In use now", "What is enlarging the picture now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_upscaler_1[] = {
-    { "4081", 'o', "Upscaler", "What enlarges the picture. The same choice as Upscaler under Everyday", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 4.1.2|FSR 3.1.6|XeSS|FSR 2.2|DLSS", nullptr, nullptr, nullptr, nullptr, 0, false },
+    { "4081", 'o', "Upscaler", "What enlarges the picture. The same choice as Upscaler under Basic", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 4.1.2|FSR 3.1.6|XeSS|FSR 2.2|DLSS", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "4272", 'o', "FFX Upscaler", "Which version of AMD's FSR does the work", "n:fsr", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "FSR 4.1.2|FSR 3.1.6|FSR 2.3.4", nullptr, nullptr, nullptr, &Of<&Config::FfxUpscalerIndex>::cfg, 0, true },
     { "4096", 'p', "Render -> Output", "The size the game draws, and the size you see", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "4445", 'c', "Upscaler Debug View", "Lays FSR's working pictures over the game: movement top left, blending top right", "n:fsr", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FsrDebugView>::cfg, 0, false },
@@ -423,7 +423,7 @@ static const Card cards_dlss[] = {
 };
 static const Item items_sharp_0[] = {
     { "8081", 'c', "Override", "Use the strength set here, not the one the game sends", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::OverrideSharpness>::cfg, 0, true },
-    { "8107", 's', "Strength", "How much the picture is sharpened. The same as Sharpness under Everyday", "n:sharpon", 0.0f, 1.0f, 0.001f, 0.0f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::Sharpness>::cfg, 0, false },
+    { "8107", 's', "Strength", "How much the picture is sharpened. The same as Sharpness under Basic", "n:sharpon", 0.0f, 1.0f, 0.001f, 0.0f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::Sharpness>::cfg, 0, false },
     { "8141", 'o', "Method", "Which sharpener runs. The upscaler's own is fine for most people", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "Upscaler's default|RCAS|Depth Aware (RCAS)|Depth Aware (DAS)|Neural (BaBa)|OptiSharpen", nullptr, nullptr, nullptr, nullptr, 0, true },
     { "8188", 'c', "Clamp Output", "Stops bright halos around edges", "n:method", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::DAClampOutput>::cfg, 0, false },
     { "8099", 'p', "In use now", "The strength at work now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -479,7 +479,7 @@ static const Card cards_sharp[] = {
     { "Other sharpening", "", "", items_sharp_6, (int) std::size(items_sharp_6) },
 };
 static const Item items_size_0[] = {
-    { "8526", 'c', "Override all", "One size for every quality step. Wins over Quality under Everyday", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::UpscaleRatioOverrideEnabled>::cfg, 0, false },
+    { "8526", 'c', "Override all", "One size for every quality step. Wins over Quality under Basic", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::UpscaleRatioOverrideEnabled>::cfg, 0, false },
     { "8540", 'c', "Override per quality preset", "A size of its own for each quality step", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::QualityRatioOverrideEnabled>::cfg, 0, false },
     { "8559", 's', "All Ratios", "Shrink by this much. 1.5 on 2560x1440 draws 1707x960", "n:ratioall", 1.0f, 3.0f, 0.001f, 1.5f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::UpscaleRatioOverrideValue>::cfg, 0, false },
     { "8566", 's', "DLAA", "Shrink at Native AA", "n:ratioq", 1.0f, 3.0f, 0.001f, 1.0f, "%.3f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::QualityRatio_DLAA>::cfg, 0, false },
@@ -502,7 +502,7 @@ static const Item items_size_2[] = {
     { "9114", 'c', "DRS Override Maximum", "The largest size a game may use", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::DrsMaxOverrideEnabled>::cfg, 0, false },
 };
 static const Item items_size_3[] = {
-    { "preset", 'o', "Quality", "The same as Quality under Everyday", "", 0.0f, 1.0f, 1.0f, 2.0f, "%.0f", "", "", 0.0f, "Native AA|Ultra quality|Quality|Balanced|Performance", nullptr, &row_6, nullptr, nullptr, 0, false },
+    { "preset", 'o', "Quality", "The same as Quality under Basic", "", 0.0f, 1.0f, 1.0f, 2.0f, "%.0f", "", "", 0.0f, "Native AA|Ultra quality|Quality|Balanced|Performance", nullptr, &row_6, nullptr, nullptr, 0, false },
     { "scale", 's', "Custom size", "In place of Quality. DLSS takes only 50, 58, 67 and 100", "", 49.0f, 100.0f, 1.0f, 49.0f, "%.0f%%", "", "By quality", 49.0f, "", nullptr, &row_7, nullptr, nullptr, 0, false },
     { "Features:RENDER_SCALE", 's', "Game render scale", "0 = default resolution scale (its Settings slider). 50-100 renders at that % and upscales (with TAAU on); it then overrides the game's slider until you restart the game", "", 0.0f, 100.0f, 5.0f, 0.0f, "%.0f", "", "Default", 0.0f, "", nullptr, &row_8, nullptr, nullptr, 0, false },
     { "Features:TAAU", 'c', "Game upscaling (TAAU)", "Off = default. Below 100 % resolution scale the image is upsampled inside the anti-aliasing (temporal upsampling): sharper and without speckles. No change at 100 %", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, &row_9, nullptr, nullptr, 0, false },
@@ -665,7 +665,7 @@ static const Item items_rate_0[] = {
     { "directx", 'm', "DirectX", "12 is experimental", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "11|12", nullptr, &row_17, nullptr, nullptr, 's', false },
 };
 static const Item items_rate_1[] = {
-    { "7790", 's', "FPS Limit", "Holds the game to this many frames a second. 0 = no limit. The same as FPS Limit under Everyday", "", 0.0f, 200.0f, 1.0f, 0.0f, "%.0f", "", "None", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FramerateLimit>::cfg, 0, false },
+    { "7790", 's', "FPS Limit", "Holds the game to this many frames a second. 0 = no limit. The same as FPS Limit under Basic", "", 0.0f, 200.0f, 1.0f, 0.0f, "%.0f", "", "None", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FramerateLimit>::cfg, 0, false },
     { "7792", 'b', "Apply Limit", "Uses the limit set here", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7799", 'b', "Reset Limit", "Takes the limit off", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7773", 'p', "Current method", "What is holding the frame rate now", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -753,7 +753,7 @@ static const Card cards_fg[] = {
     { "For games with their own frame generation", "x:Marauders has none", "", items_fg_4, (int) std::size(items_fg_4) },
 };
 static const Item items_optifg_0[] = {
-    { "7019", 'c', "HUDFix", "Keeps the HUD from ghosting. The same as HUDFix under Everyday", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGHUDFix>::cfg, 0, false },
+    { "7019", 'c', "HUDFix", "Keeps the HUD from ghosting. The same as HUDFix under Basic", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGHUDFix>::cfg, 0, false },
     { "7034", 'i', "Limit", "How many tries before it takes the picture without HUD. High values may crash", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7047", 'b', "Res", "Starts the count again", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
     { "7053", 'c', "Extended", "Looks at more kinds of picture. May crash or slow down", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::FGHUDFixExtended>::cfg, 0, false },
@@ -1710,7 +1710,7 @@ static const Page kPages[] = {
     { "picture", "upscaler", "Upscaler", "Picture", "What enlarges the picture, and how it is tuned.", cards_upscaler, (int) std::size(cards_upscaler) },
     { "picture", "dlss", "DLSS", "Picture", "NVIDIA's models. All of this needs an RTX card.", cards_dlss, (int) std::size(cards_dlss) },
     { "picture", "sharp", "Sharpness", "Picture", "One sharpener is enough. If two are on, they add up.", cards_sharp, (int) std::size(cards_sharp) },
-    { "picture", "size", "Size and scaling", "Picture", "The exact size the game draws. Quality under Everyday is enough for most people.", cards_size, (int) std::size(cards_size) },
+    { "picture", "size", "Size and scaling", "Picture", "The exact size the game draws. Quality under Basic is enough for most people.", cards_size, (int) std::size(cards_size) },
     { "picture", "textures", "Textures", "Picture", "How sharp or calm surfaces are. Counts from the next start or a new size.", cards_textures, (int) std::size(cards_textures) },
     { "picture", "view", "View", "Picture", "What you see and how it moves.", cards_view, (int) std::size(cards_view) },
     { "picture", "magnifier", "Magnifier", "Picture", "A magnifying glass, to compare settings closely.", cards_magnifier, (int) std::size(cards_magnifier) },
