@@ -2,7 +2,6 @@
 //
 // The design: seven tabs, each with a Basic page and named Advanced pages. Everything saves by itself.
 // Settings.inl holds what is on the Advanced pages, MenuUi the drawing.
-#include <fstream>
 #include "pch.h"
 #include "MaraudersMenu.h"
 #include "MenuData.h"
@@ -20,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <fstream>
 #include <limits>
 #include <optional>
 #include <sstream>
