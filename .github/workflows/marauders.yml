@@ -1,10 +1,12 @@
 # Builds the Marauders PvE menu. Unsigned; the finished program is on the run's page.
+# A tag marauders-<n> also makes a draft release, which the launcher takes once someone publishes it (MARAUDERS.md).
 name: Marauders menu
 
 on:
   workflow_dispatch:
   push:
     branches: [ "marauders-menu" ]
+    tags: [ "marauders-*" ]
     paths-ignore: [ "**.md" ]
 
 permissions:
@@ -45,3 +47,28 @@ jobs:
         name: OptiScaler-marauders
         path: out
         if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/marauders-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: OptiScaler-marauders
+        path: out
+
+    # A draft: players get nothing until it has been tried and published by hand
+    - name: Draft release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        (cd out && zip -qr "../OptiScaler-$GITHUB_REF_NAME.zip" .)
+        printf '%s\n' "The Marauders PvE menu, built from this tag's source." "" \
+          "Licence: GPL-3.0, like OptiScaler; no warranty. The source is this repository at this tag. No NVIDIA or game files are included." \
+          "The Marauders PvE launcher downloads this by itself." > notes.md
+        gh release create "$GITHUB_REF_NAME" "OptiScaler-$GITHUB_REF_NAME.zip" --repo "$GITHUB_REPOSITORY" \
+          --verify-tag --draft --title "Marauders PvE menu ${GITHUB_REF_NAME#marauders-}" --notes-file notes.md

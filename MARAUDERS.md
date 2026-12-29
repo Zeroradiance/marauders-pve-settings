@@ -28,6 +28,23 @@ menu closes. Ours go straight into the files of the Marauders PvE folder, which 
 These are shown, dimmed, as "Not built yet": part of OptiScaler's less used settings, the Debug test tools, the crew
 list, hiring and crew orders. Tabs added by OptiScaler plugins and OptiScaler's own notices are not shown.
 
+## Keeping it up
+
+**A change:** edit, `clang-format -i` the changed files, push `marauders-menu`. The **Marauders menu** run holds the
+build (`OptiScaler-marauders`). Try it: zip it into `downloads/optiscaler/ours/` of the Marauders PvE folder, press
+**Update** in the launcher with the game closed, and take the zip out again afterwards.
+
+**A release:** `git tag marauders-<next number> && git push origin marauders-<next number>`. The run makes a **draft**
+release with the zip. Try that zip the same way, then publish the draft on the Releases page. The launcher takes the
+latest published release. To withdraw one, delete it and the one before is the latest again.
+
+**A newer OptiScaler:** `git fetch upstream && git merge upstream/master`. Conflicts should only be in the files in the
+table above. Give settings upstream added a place in `menu/marauders/Settings.inl`, and put the new commit in the first
+paragraph here (the launcher reads it).
+
+**Newer library files:** the launcher takes them from one fixed OptiScaler release: `BASE` in
+`crates/pve-app/src/optiscaler.rs` of Marauders PvE. Move it only after trying that release with our build.
+
 ## Font
 
 The menu's font is Open Sans Condensed, under the SIL Open Font License
