@@ -3221,6 +3221,109 @@ static void DrawRail()
     End(canvas, 14);
 }
 
+// Which cards of our pages make up each box of OptiScaler's "Boxes to show". No title: every card of the page.
+struct BoxCard
+{
+    const char* box;
+    const char* page;
+    const char* card;
+};
+
+static constexpr BoxCard kBoxCards[] = {
+    { "upscaler", "upscaler", nullptr },
+    { "upscaler", "dlss", nullptr },
+    { "sharpness", "sharp", nullptr },
+    { "upscale_ratio", "size", "Upscale ratio override" },
+    { "output_scaling", "size", "Output scaling" },
+    { "shader_times", "status", "GPU time per shader" },
+    { "magnifier", "magnifier", nullptr },
+    { "fg_selection", "fg", nullptr },
+    { "fg_fsrfg", "fsrfg", nullptr },
+    { "fg_xefg", "xefg", nullptr },
+    { "fg_dlssg", "dlssg", "DLSSG settings" },
+    { "fg_flipmeter", "dlssg", "Flip Meter settings" },
+    { "fg_reprojection", "reproj", nullptr },
+    { "fg_optifg", "optifg", nullptr },
+    { "fg_nvngx", "dlssg", "Nvngx FG replacement" },
+    { "fg_nvngx", "dlssg", "Dispatch flags" },
+    { "framerate", "rate", "Frame rate" },
+    { "framerate", "rate", "VRR frame cap calculator" },
+    { "low_latency", "latency", nullptr },
+    { "vsync", "rate", "V-Sync" },
+    { "mipmap", "textures", "Mipmap bias" },
+    { "mipmap", "textures", "Mipmap calculator" },
+    { "anisotropy", "textures", "Anisotropic filtering" },
+    { "init_flags", "fixes", "Init flags" },
+    { "init_flags", "fixes", "Reactive mask" },
+    { "fsr_common", "fixes", "FSR common settings" },
+    { "fsr_common", "fixes", "FoV and camera" },
+    { "upscaler_inputs", "inputs", "Upscaler inputs" },
+    { "spoofing", "inputs", "Spoofing and hooks" },
+    { "plugins", "inputs", "Startup" },
+    { "shaders_limits", "inputs", "Shaders" },
+    { "barriers", "barriers", "Resource barriers" },
+    { "root_signatures", "barriers", "Root signatures" },
+    { "menu_scale", "menu", "Size" },
+    { "theme", "menu", "Theme and color" },
+    { "fps_overlay", "overlay", nullptr },
+    { "fps_overlay", "look", nullptr },
+    { "keybinds", "menu", "Keys" },
+    { "active_quirks", "inputs", "Active quirks" },
+    { "loaded_asi_plugins", "inputs", "Loaded ASI plugins" },
+    { "status_system", "status", "System" },
+    { "status_detected", "status", "Detected" },
+    { "status_hooks", "status", "Hooks" },
+    { "status_init", "status", "Init flags in use" },
+    { "logging", "status", "Logging" },
+};
+
+// The picked boxes. As OptiScaler does, one whose feature is not in use is left out.
+static void DrawPicked(Canvas& canvas)
+{
+    if (!On("11081"))
+        return;
+
+    Live picked;
+    if (!host->read || !host->read("custom", picked))
+        return;
+
+    bool drawn = false;
+    for (const auto& box : picked.options)
+    {
+        for (const auto& wanted : kBoxCards)
+        {
+            if (box != wanted.box)
+                continue;
+            for (const auto& page : kPages)
+            {
+                if (strcmp(page.id, wanted.page) != 0)
+                    continue;
+                for (int c = 0; c < page.count; c++)
+                {
+                    const Card& card = page.cards[c];
+                    if ((wanted.card != nullptr && strcmp(card.title, wanted.card) != 0) || WhyOf(card.cond).dead)
+                        continue;
+                    ImGui::PushID(page.id);
+                    ImGui::PushID(c);
+                    DrawCard(canvas, card, false);
+                    ImGui::PopID();
+                    ImGui::PopID();
+                    drawn = true;
+                }
+            }
+        }
+    }
+
+    if (!drawn)
+    {
+        Paragraph(canvas,
+                  picked.options.empty() ? "Nothing picked yet, choose the boxes below"
+                                         : "None of the picked boxes are available right now",
+                  C().dim, 16);
+        canvas.y += u(8);
+    }
+}
+
 static void DrawAdvanced(const Page& page)
 {
     auto canvas = Begin(24, 14);
@@ -3231,6 +3334,8 @@ static void DrawAdvanced(const Page& page)
     Paragraph(canvas, page.name, C().bone, 23, Weight::SemiBold);
     Paragraph(canvas, page.about, C().dim, 16);
     canvas.y += u(8);
+    if (strcmp(page.id, "custom") == 0)
+        DrawPicked(canvas);
     for (int c = 0; c < page.count; c++)
     {
         ImGui::PushID(c);
@@ -3260,8 +3365,9 @@ static void DrawHelpLine(ImDrawList* draw, ImVec2 at, const Page& page)
     static const Item* last = nullptr;
     if (menu.help != nullptr)
         last = menu.help;
-    // Only of the page on screen
-    const Item* item = last != nullptr && OnPage(page, last) ? last : nullptr;
+    // Only of the page on screen; the Custom page shows boxes of other pages
+    const bool here = last != nullptr && (OnPage(page, last) || strcmp(page.id, "custom") == 0);
+    const Item* item = here ? last : nullptr;
     for (int c = 0; c < page.count && item == nullptr; c++)
         for (int i = 0; i < page.cards[c].count && item == nullptr; i++)
             if (*page.cards[c].items[i].help != 0)

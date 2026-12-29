@@ -135,6 +135,21 @@ void MenuCommon::StartMipmapCalculator(RenderMenuContext& ctx)
     _mipBiasCalculated = log2((float) _renderWidth / (float) _displayWidth);
 }
 
+// The box an item of "Boxes to show" stands for: "11125" is the first that can be picked, "11125-2" the second
+const char* MenuCommon::PickableBox(const std::string& id)
+{
+    if (!id.starts_with("11125"))
+        return nullptr;
+
+    int wanted = id.size() > 6 ? std::atoi(id.c_str() + 6) : 1;
+    size_t count = 0;
+    const MenuBox* boxes = GetMenuBoxes(count);
+    for (size_t i = 0; i < count; i++)
+        if (boxes[i].pinnable && --wanted == 0)
+            return boxes[i].id;
+    return nullptr;
+}
+
 bool MenuCommon::ReadMaraudersItem(RenderMenuContext& ctx, const std::string& id, Marauders::Live& live)
 {
     auto& state = ctx.state;
@@ -460,6 +475,22 @@ bool MenuCommon::ReadMaraudersItem(RenderMenuContext& ctx, const std::string& id
         return line(StrFmt("Near: %.1f Far: %.1f", std::min(state.lastFsrCameraNear, 500000.0f),
                            std::min(state.lastFsrCameraFar, 500000.0f)));
 
+    // The Custom page: the picked boxes in their order, and the switches that pick them
+    if (id == "custom")
+    {
+        const auto pinned = config->CustomTabCards.value_or_default();
+        size_t count = 0;
+        const MenuBox* boxes = GetMenuBoxes(count);
+        for (size_t i = 0; i < count; i++)
+            if (boxes[i].pinnable && IsBoxPinned(pinned, boxes[i].id))
+                live.options.push_back(boxes[i].id);
+        return true;
+    }
+    if (const char* box = PickableBox(id))
+        return value(IsBoxPinned(config->CustomTabCards.value_or_default(), box));
+    if (id == "11146")
+        return button();
+
     // Lists, a line each
     if (id == "8993")
     {
@@ -761,6 +792,22 @@ void MenuCommon::WriteMaraudersItem(RenderMenuContext& ctx, const std::string& i
             }
         }
     }
+    else if (const char* picked = PickableBox(id))
+    {
+        const auto pinned = config->CustomTabCards.value_or_default();
+        std::string next;
+        size_t count = 0;
+        const MenuBox* boxes = GetMenuBoxes(count);
+        for (size_t i = 0; i < count; i++)
+        {
+            const bool on = strcmp(boxes[i].id, picked) == 0 ? value >= 0.5 : IsBoxPinned(pinned, boxes[i].id);
+            if (boxes[i].pinnable && on)
+                next += (next.empty() ? "" : ",") + std::string(boxes[i].id);
+        }
+        config->CustomTabCards = next;
+    }
+    else if (id == "11146")
+        config->CustomTabCards.reset();
     else if (id == "11994")
         state.clearCapturedHudlesses = true;
     else if (id == "4172")

@@ -1523,9 +1523,8 @@ static const Card cards_menu[] = {
     { "Theme and color", "", "", items_menu_2, (int) std::size(items_menu_2) },
 };
 static const Item items_custom_0[] = {
-    { "11081", 'c', "Show Custom tab", "Adds a custom page under Advanced", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::CustomTabEnabled>::cfg, 0, false },
+    { "11081", 'c', "Show Custom tab", "Shows the boxes picked below on this page", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::CustomTabEnabled>::cfg, 0, false },
     { "11146", 'b', "Reset Custom Tab", "Empties your page", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
-    { "11070", 'b', "Customise this tab", "Pick the boxes on it, below", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
 };
 static const Item items_custom_1[] = {
     { "11125", 'c', "Upscaling: Upscalers", "", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, nullptr, 0, false },
@@ -1744,7 +1743,7 @@ static const Page kPages[] = {
     { "map", "words", "Words in a raid", "On your screen", "Lines and screens our mod adds. The game has none of these itself.", cards_words, (int) std::size(cards_words) },
     { "map", "lobby", "Lobby", "On your screen", "What our mod adds in the lobby.", cards_lobby, (int) std::size(cards_lobby) },
     { "menu", "menu", "Keys, colours", "Menu", "The keys, and the look OptiScaler uses for its messages and frame rate display.", cards_menu, (int) std::size(cards_menu) },
-    { "menu", "custom", "Custom page", "Menu", "Boxes you use often, together on one page.", cards_custom, (int) std::size(cards_custom) },
+    { "menu", "custom", "Custom page", "Menu", "OptiScaler's Custom tab: the boxes you pick are shown here.", cards_custom, (int) std::size(cards_custom) },
     { "menu", "status", "Status and log", "OptiScaler", "What OptiScaler found and what it is doing.", cards_status, (int) std::size(cards_status) },
 };
 

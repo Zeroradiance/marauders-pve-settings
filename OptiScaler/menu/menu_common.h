@@ -222,6 +222,7 @@ class MenuCommon
     // Marauders PvE menu (menu/marauders), drawn in place of the header, tabs and footer
     static void RenderMarauders(RenderMenuContext& ctx);
     static bool PickMaraudersUpscaler(RenderMenuContext& ctx, int pick);
+    static const char* PickableBox(const std::string& id);
     static void StartMipmapCalculator(RenderMenuContext& ctx);
     static bool ReadMaraudersItem(RenderMenuContext& ctx, const std::string& id, Marauders::Live& live);
     static void WriteMaraudersItem(RenderMenuContext& ctx, const std::string& id, double value);
