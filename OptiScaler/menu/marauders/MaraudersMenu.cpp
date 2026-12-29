@@ -981,7 +981,7 @@ static FGInput InputFor(FGOutput output)
     }
     if (input == FGInput::NoFG || (input == FGInput::XeFG && output == FGOutput::XeFG) ||
         (input == FGInput::DLSSG && output == FGOutput::DLSSG))
-        return FGInput::Upscaler;
+        return FGInput::FSRFG; // our mod's calls come after either upscaler; "Upscaler" only hears OptiScaler's
     return input;
 }
 
