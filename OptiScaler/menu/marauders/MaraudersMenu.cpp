@@ -271,7 +271,8 @@ static void Words(const Host& host, const char* id, const char* label, const cha
 }
 
 // Choices side by side. Returns the one pressed, or -1.
-static int Segments(const char* id, const std::vector<std::string>& labels, int chosen, const std::vector<bool>& off = {})
+static int Segments(const char* id, const std::vector<std::string>& labels, int chosen,
+                    const std::vector<bool>& off = {})
 {
     int pressed = -1;
     const float gap = 2.0f;
@@ -308,9 +309,9 @@ static bool FitsSegments(const std::vector<std::string>& labels)
     if (labels.size() > 4)
         return false;
     const float each = ImGui::GetContentRegionAvail().x / (float) std::max<size_t>(labels.size(), 1);
-    return std::all_of(labels.begin(), labels.end(),
-                       [each](const std::string& label)
-                       { return ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f < each; });
+    return std::all_of(
+        labels.begin(), labels.end(), [each](const std::string& label)
+        { return ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f < each; });
 }
 
 static bool Switch(const char* id, bool& on)
@@ -419,7 +420,8 @@ static void Control(const Row& row, const Host& host)
             if (const int pressed = Segments("choice", labels, chosen); pressed >= 0)
                 store.SetChoice(row, pressed);
         }
-        else if (ImGui::BeginCombo("##choice", chosen >= 0 && chosen < (int) labels.size() ? labels[chosen].c_str() : ""))
+        else if (ImGui::BeginCombo("##choice",
+                                   chosen >= 0 && chosen < (int) labels.size() ? labels[chosen].c_str() : ""))
         {
             for (int i = 0; i < (int) labels.size(); i++)
             {
@@ -630,10 +632,11 @@ static void DrawFrames(const Host& host)
     if (BeginRows(host, "rows"))
     {
         ImGui::PushID("by");
-        Words(host, "frames-by", "Made by",
-              "Puts a made frame after each drawn one: smoother to look at, with a little more delay on mouse and keys. "
-              "FSR and XeFG run on any card",
-              WhenText(When::Start), FramesWhy(host).c_str());
+        Words(
+            host, "frames-by", "Made by",
+            "Puts a made frame after each drawn one: smoother to look at, with a little more delay on mouse and keys. "
+            "FSR and XeFG run on any card",
+            WhenText(When::Start), FramesWhy(host).c_str());
         FramesChoice(host);
         if (!StreamlineThere(host.nowMs))
             Dim("DLSSG needs NVIDIA's files, from the launcher");
@@ -698,7 +701,8 @@ static void DrawPresets(const Host& host)
 {
     static int asked = -1; // The one waiting for a yes, 100 for start over
     CardTitle(host, "Difficulty");
-    Dim("Sets how everyone fights. What you changed on the other pages goes back to the usual first; switches such as the "
+    Dim("Sets how everyone fights. What you changed on the other pages goes back to the usual first; switches such as "
+        "the "
         "map and hints stay. Counts from the next game start.");
     ImGui::BeginDisabled(!store.Found());
     for (int i = 0; i < (int) std::size(kDifficulties); i++)
@@ -849,7 +853,8 @@ static void DrawPicture(Host& host)
 
     ImGui::PushID("sharpness");
     Words(host, "p-sharpness", "Sharpness", "0 is none", "", "");
-    float sharpness = config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() * 100.0f : 0.0f;
+    float sharpness =
+        config->OverrideSharpness.value_or_default() ? config->Sharpness.value_or_default() * 100.0f : 0.0f;
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::SliderFloat("##sharpness", &sharpness, 0.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
     {
@@ -862,7 +867,8 @@ static void DrawPicture(Host& host)
     ImGui::PushID("edges");
     const float bias = config->MipmapBiasOverride.value_or(0.0f);
     const int filter = config->AnisotropyOverride.value_or(0);
-    const bool calm = std::abs(bias - 0.5f) < 0.001f && filter == 16 && config->MipmapBiasOverrideAll.value_or_default();
+    const bool calm =
+        std::abs(bias - 0.5f) < 0.001f && filter == 16 && config->MipmapBiasOverrideAll.value_or_default();
     const bool plain = !config->MipmapBiasOverride.has_value() && !config->AnisotropyOverride.has_value();
     Words(host, "p-edges", "Stairs and thin edges",
           calm || plain ? "Calmer shimmers less, with slightly softer textures"
@@ -918,13 +924,15 @@ static void DrawPicture(Host& host)
 static void DrawCredits(const Host& host)
 {
     CardTitle(host, "OptiScaler");
-    Dim("This menu is a changed version of OptiScaler, made for Marauders PvE. Changed from 2026-12-29 on. OptiScaler does "
+    Dim("This menu is a changed version of OptiScaler, made for Marauders PvE. Changed from 2026-12-29 on. OptiScaler "
+        "does "
         "the upscaling and frame generation; the Picture, PvE and Debug pages and this window's look were added.");
     ImGui::Spacing();
     Dim("OptiScaler is by cdozdil, FakeMichau and everyone who has worked on it: github.com/optiscaler/OptiScaler");
 
     CardTitle(host, "Licence");
-    Dim("OptiScaler and this changed version are free software under the GNU General Public License, version 3. You may "
+    Dim("OptiScaler and this changed version are free software under the GNU General Public License, version 3. You "
+        "may "
         "share and change them under its terms. They come with ABSOLUTELY NO WARRANTY, as far as the law allows.");
     ImGui::Spacing();
     Dim("Source code and the full licence text: github.com/Zeroradiance/marauders-pve-settings (file LICENSE), or "
@@ -932,12 +940,14 @@ static void DrawCredits(const Host& host)
 
     CardTitle(host, "Thanks, from OptiScaler");
     Dim("PotatoOfDoom for CyberFSR2. Artur for DLSS Enabler and help with NVNGX. LukeFZ and Nukem for their mods and "
-        "knowledge. FakeMichau, QM and TheRazerMD for support and testing. Cryio, krispy, krisshietala, Lordubuntu, scz "
+        "knowledge. FakeMichau, QM and TheRazerMD for support and testing. Cryio, krispy, krisshietala, Lordubuntu, "
+        "scz "
         "and Veeqo for the compatibility matrix. The whole DLSS2FSR community.");
 
     CardTitle(host, "Parts by others");
     Dim("AMD FidelityFX SDK. Intel XeSS. Dear ImGui. FreeType, under the FreeType License. Microsoft Detours and the "
-        "DirectX Agility SDK. spdlog, simpleini, magic_enum, unordered_dense, nlohmann json, Vulkan headers. NVIDIA NVAPI "
+        "DirectX Agility SDK. spdlog, simpleini, magic_enum, unordered_dense, nlohmann json, Vulkan headers. NVIDIA "
+        "NVAPI "
         "headers. Their licences are in the source and in the Licenses folder of each build.");
 }
 
@@ -964,7 +974,8 @@ static const std::vector<Entry>& Index(const Host& host)
     if (!all.empty())
         return all;
 
-    auto add = [&](const char* label, std::string where, const std::string& more, int to, const char* page, const char* row)
+    auto add =
+        [&](const char* label, std::string where, const std::string& more, int to, const char* page, const char* row)
     { all.push_back({ label, where, Small(std::string(label) + " " + where + " " + more), to, page, row }); };
 
     add("Quality", "Picture", "preset size native performance balanced dlaa custom", TabPicture, "", "");
@@ -974,7 +985,8 @@ static const std::vector<Entry>& Index(const Host& host)
     add("Frame rate display", "Picture", "fps counter overlay", TabPicture, "", "p-fps");
     add("Low latency", "Picture", "reflex lag anti-lag", TabPicture, "", "p-latency");
     add("Menu key", "Picture", "home insert", TabPicture, "", "p-key");
-    add("Frame generation", "PvE, Frame generation", "fsr-fg xefg dlssg optifg made by", TabPve, FramesPage, "frames-by");
+    add("Frame generation", "PvE, Frame generation", "fsr-fg xefg dlssg optifg made by", TabPve, FramesPage,
+        "frames-by");
     add("Keep the HUD steady", "PvE, Frame generation", "hudfix ghosting", TabPve, FramesPage, "frames-hud");
     add("FSR frame generation input", "PvE, Frame generation", "", TabPve, FramesPage, "in-fsrfg");
     add("DLSSG input", "PvE, Frame generation", "streamline", TabPve, FramesPage, "in-dlssg");
@@ -1155,8 +1167,7 @@ static void DrawPve(const Host& host)
         {
             if (pvePage != page.id)
                 continue;
-            Dim(page.thisPc ? "Only on this PC."
-                            : "How the raid plays for everyone in it: the host's settings count.");
+            Dim(page.thisPc ? "Only on this PC." : "How the raid plays for everyone in it: the host's settings count.");
             DrawCards(page, host);
         }
     }
@@ -1239,9 +1250,9 @@ static bool DrawTop(const Host& host)
     }
 
     ImGui::SetNextItemWidth(std::max(120.0f * host.scale, ImGui::GetContentRegionAvail().x));
-    const bool enter = ImGui::InputTextWithHint("##find", "Find a setting", query, sizeof(query),
-                                                ImGuiInputTextFlags_EnterReturnsTrue |
-                                                    ImGuiInputTextFlags_EscapeClearsAll);
+    const bool enter =
+        ImGui::InputTextWithHint("##find", "Find a setting", query, sizeof(query),
+                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll);
     ImGui::Separator();
     return enter;
 }
@@ -1250,9 +1261,9 @@ static void DrawFoot(Host& host)
 {
     ImGui::Separator();
     char text[256];
-    snprintf(text, sizeof(text), "%s   %s   %.1f ms, %.0f fps%s%s", host.drawing ? host.upscalerName.c_str() : "No upscaler",
-             host.sizes.c_str(), host.frameMs, host.fps, host.upscalerTime.empty() ? "" : "   Upscaler ",
-             host.upscalerTime.c_str());
+    snprintf(text, sizeof(text), "%s   %s   %.1f ms, %.0f fps%s%s",
+             host.drawing ? host.upscalerName.c_str() : "No upscaler", host.sizes.c_str(), host.frameMs, host.fps,
+             host.upscalerTime.empty() ? "" : "   Upscaler ", host.upscalerTime.c_str());
     Dim(text);
 
     ImGui::AlignTextToFramePadding();
@@ -1267,7 +1278,8 @@ static void DrawFoot(Host& host)
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float width = ImGui::CalcTextSize("Open Wiki").x + ImGui::CalcTextSize("Save Settings").x +
                         ImGui::CalcTextSize("Close").x + padding * 3.0f + gap * 2.0f;
-    ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - width);
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
     if (ImGui::Button("Open Wiki"))
         host.wiki();
     ImGui::SetItemTooltip("OptiScaler's wiki");

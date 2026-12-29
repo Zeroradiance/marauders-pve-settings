@@ -12118,12 +12118,13 @@ void MenuCommon::RenderMaraudersPage(RenderMenuContext& ctx, const std::string& 
     {
         for (size_t i = 0; i < count; i++)
         {
-            const bool placed = std::ranges::any_of(
-                MaraudersPages(),
-                [&](const MaraudersPage& page)
-                {
-                    return std::ranges::any_of(page.boxes, [&](const char* box) { return strcmp(box, boxes[i].id) == 0; });
-                });
+            const bool placed =
+                std::ranges::any_of(MaraudersPages(),
+                                    [&](const MaraudersPage& page)
+                                    {
+                                        return std::ranges::any_of(page.boxes, [&](const char* box)
+                                                                   { return strcmp(box, boxes[i].id) == 0; });
+                                    });
             if (!placed)
                 draw(boxes[i].id);
         }
@@ -12249,7 +12250,7 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
     }
 
     // What is at work, or what the settings name while nothing is
-    const auto named = host.drawing            ? feature->GetUpscalerType()
+    const auto named = host.drawing             ? feature->GetUpscalerType()
                        : state.api == API::DX11 ? config->Dx11Upscaler.value_or_default()
                                                 : config->Dx12Upscaler.value_or_default();
     switch (named)
@@ -12262,12 +12263,10 @@ void MenuCommon::RenderMarauders(RenderMenuContext& ctx)
     {
         const auto& names = state.ffxUpscalerVersionsDx12.names;
         const int index = config->FfxUpscalerIndex.value_or_default();
-        const uint32_t major = host.drawing                                ? feature->Version().major
+        const uint32_t major = host.drawing                               ? feature->Version().major
                                : index >= 0 && index < (int) names.size() ? feature_version(names[index]).major
                                                                           : 0;
-        host.picked = major == 4   ? Marauders::Pick::Fsr4
-                      : major == 3 ? Marauders::Pick::Fsr3
-                                   : Marauders::Pick::Other;
+        host.picked = major == 4 ? Marauders::Pick::Fsr4 : major == 3 ? Marauders::Pick::Fsr3 : Marauders::Pick::Other;
         break;
     }
     case Upscaler::XeSS:
@@ -12387,8 +12386,8 @@ void MenuCommon::RenderMainMenuWindow(RenderMenuContext& ctx)
     const float menuWidth = std::min(980.0f * menuResScale, io.DisplaySize.x - 20.0f);
     const float maxMenuHeight = io.DisplaySize.y - 20.0f;
     const float minMenuHeight = std::min(300.0f * menuResScale, maxMenuHeight);
-    const float menuHeight = std::clamp(config->MenuHeight.value_or(815.0f) * menuResScale,
-                                        minMenuHeight, maxMenuHeight);
+    const float menuHeight =
+        std::clamp(config->MenuHeight.value_or(815.0f) * menuResScale, minMenuHeight, maxMenuHeight);
 
     ImGui::SetNextWindowSize(ImVec2(menuWidth, menuHeight), ImGuiCond_Always);
     ImGui::SetNextWindowSizeConstraints(ImVec2(menuWidth, minMenuHeight), ImVec2(menuWidth, maxMenuHeight));

@@ -109,6 +109,29 @@ const std::string& Store::Text(const std::string& file)
     return _texts[file] = Found() ? ReadAll(Path(file)) : std::string();
 }
 
+bool Store::ReadForChange(const std::string& file, std::string& text)
+{
+    text.clear();
+    if (!Found())
+        return true; // Write says why nothing is saved
+
+    std::error_code error;
+    const auto path = Path(file);
+    if (!std::filesystem::exists(path, error) && !error)
+        return true;
+
+    std::ifstream in(path, std::ios::binary);
+    if (in)
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    if (!in || in.bad())
+    {
+        // Writing now would lose every other line in it
+        _trouble = "Couldn't read " + file + ", so it is left as it is";
+        return false;
+    }
+    return true;
+}
+
 bool Store::Write(const std::string& file, const std::string& text)
 {
     _trouble.clear();
@@ -149,7 +172,10 @@ bool Store::Write(const std::string& file, const std::string& text)
 bool Store::ChangeLines(const std::string& file, char split, const Lines& values)
 {
     // Not from memory: the launcher or the game may have written since
-    std::stringstream in(Found() ? ReadAll(Path(file)) : std::string());
+    std::string text;
+    if (!ReadForChange(file, text))
+        return false;
+    std::stringstream in(text);
     std::string out, line;
     while (std::getline(in, line))
     {
@@ -308,7 +334,10 @@ bool Store::SetUpscaler(const std::vector<std::pair<std::string, std::string>>& 
 // The switches under Features stay as they are. The rest goes back to the usual, then the preset's values go in.
 bool Store::ApplyDifficulty(const Difficulty& difficulty)
 {
-    std::stringstream in(Found() ? ReadAll(Path(TuningFile)) : std::string());
+    std::string text;
+    if (!ReadForChange(TuningFile, text))
+        return false;
+    std::stringstream in(text);
     std::string out, line;
     while (std::getline(in, line))
     {

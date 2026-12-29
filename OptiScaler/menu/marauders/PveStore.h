@@ -121,6 +121,8 @@ class Store
     const std::string& Text(const std::string& file);
     std::string Raw(const Row& row);
     bool SetRaw(const Row& row, const std::string& value, bool usual);
+    // The file as it is now, to change a part of it. False when it is there but can't be read
+    bool ReadForChange(const std::string& file, std::string& text);
     bool Write(const std::string& file, const std::string& text);
     bool ChangeLines(const std::string& file, char split, const Lines& values);
 
