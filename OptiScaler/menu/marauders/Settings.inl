@@ -613,7 +613,7 @@ static const Item items_inputs_0[] = {
 };
 static const Item items_inputs_1[] = {
     { "9026", 'c', "DXGI Spoofing", "Tells the game you have an NVIDIA card. Froze Marauders at start when tried", "w:froze Marauders at start when tried", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::DxgiSpoofing>::cfg, 's', false },
-    { "9032", 'c', "Ntdll Hooks", "Lets OptiScaler step in when files are loaded", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::UseNtdllHooks>::cfg, 's', false },
+    { "9032", 'c', "Ntdll Hooks", "On: watches the game load files through ntdll. Off: through kernel32, which a few games need", "", 0.0f, 1.0f, 1.0f, 1.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::UseNtdllHooks>::cfg, 's', false },
     { "9040", 'c', "VLK Spoofing", "Pretends to be an NVIDIA card in Vulkan games", "x:Vulkan games only", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::VulkanSpoofing>::cfg, 's', false },
     { "9046", 'c', "VLK Extension Spoofing", "The same, for Vulkan extensions", "x:Vulkan games only", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::VulkanExtensionSpoofing>::cfg, 's', false },
     { "9053", 'c', "Disable Overlays", "Keeps Steam's and others' overlays out", "", 0.0f, 1.0f, 1.0f, 0.0f, "%.0f", "", "", 0.0f, "", nullptr, nullptr, nullptr, &Of<&Config::DisableOverlays>::cfg, 's', false },
