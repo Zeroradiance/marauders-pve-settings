@@ -56,7 +56,7 @@ def main():
     pages = re.findall(r"\{ " + ", ".join([TEXT] * 5) + r", (cards_\w+),", SOURCE)
     out = ["# Every Advanced setting of the Marauders PvE menu", "",
            "Written by `tools/marauders-settings.py` from `menu/marauders/Settings.inl`; do not edit by hand.",
-           "The Basic pages are described in the Marauders PvE documentation."]
+           "The Basic pages are described in [README.md](README.md)."]
     tab_now, count = None, 0
     for tab, _ident, title, group, intro, card_list in pages:
         if tab != tab_now:

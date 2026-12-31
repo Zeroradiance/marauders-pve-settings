@@ -1,7 +1,7 @@
 # Every Advanced setting of the Marauders PvE menu
 
 Written by `tools/marauders-settings.py` from `menu/marauders/Settings.inl`; do not edit by hand.
-The Basic pages are described in the Marauders PvE documentation.
+The Basic pages are described in [README.md](README.md).
 
 ## Graphics
 
