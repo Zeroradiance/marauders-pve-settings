@@ -169,7 +169,7 @@ Only reasons that were written down at the time are given here.
 |---|---|
 | A fork, not an OptiScaler plugin | A plugin can add a page inside OptiScaler's window, but cannot change OptiScaler's own settings. The design needs both |
 | Changes to OptiScaler kept to few places | So a newer OptiScaler is easy to merge |
-| One menu in place of OptiScaler's | Two places for upscaling settings confused the user. The first combined menu put everything in but ranked nothing, so it was redesigned as tabs with Basic and Advanced pages |
+| One menu in place of OptiScaler's | Two places for upscaling settings were confusing. The first combined menu put everything in but ranked nothing, so it was redesigned as tabs with Basic and Advanced pages |
 | OptiScaler's names for its settings | So its wiki still helps |
 | No Save button | One rule for every setting |
 | Credits only on their own page | The project keeps credit text off game screens |
