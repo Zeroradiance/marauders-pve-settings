@@ -5,8 +5,7 @@ The in-game settings menu for Marauders PvE, an offline PvE version of the game 
 fork replaces its window with one menu for the graphics, the frame rate, the raid, the crew, the map and the debug
 tools.
 
-This is not OptiScaler and not supported by the OptiScaler team. Report problems with this menu in this repository,
-not to them. OptiScaler's own README is kept as [README-OptiScaler.md](README-OptiScaler.md); what it says about
+This is not OptiScaler and not supported by the OptiScaler team, so please do not send them problems with this menu. OptiScaler's own README is kept as [README-OptiScaler.md](README-OptiScaler.md); what it says about
 downloads, installing and support is about OptiScaler, not about this menu.
 
 ## Status
@@ -65,7 +64,7 @@ upscaler, render size, DirectX, frame generation, low latency and frame time.
 | Crew | Your crew: hire, let go, who comes, who has the guns | How they fight, your gunner, your ship |
 | Map and HUD | Mini map and full map, theme, size, transparency, tasks, crew health, hints, death screen | Map, marks and layers, crew health, hints and lore, lobby |
 | Debug | Test tools | Fault finding |
-| System | Keys, menu size, theme | Favourites, status and log; and Credits |
+| System | Keys, menu size, theme | Keys and colours, favourites, status and log. Credits has its own page |
 
 **F9** opens the Debug tab (not in `marauders-1`). The keys for the menu, the FPS overlay, frame generation and the
 map are set under **System**. A key the game or another action already uses is refused.

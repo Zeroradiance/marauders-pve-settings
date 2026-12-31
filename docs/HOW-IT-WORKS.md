@@ -60,6 +60,11 @@ system's real `dxgi.dll`, passes calls on to it and puts its hooks on DirectX. T
 
 Under Proton, Wine would use its own built-in `dxgi.dll`, so the launcher sets `WINEDLLOVERRIDES=...;dxgi=n,b` (the
 game folder's file first) while the menu is installed. The launcher will not install over another tool's `dxgi.dll`.
+It records each file it adds in `optiscaler_added.txt`, so that removing takes away exactly those.
+
+On first install the launcher changes a few lines of `OptiScaler.ini`: `Dxgi=false`, the menu key Home, logging on, and
+the menu colours. Later updates keep the player's file. The launcher's own Graphics page writes to the same file
+(upscaler, frame generation, sharpness, textures).
 
 For DirectX 12 the launcher also places the mod's `plugins/pve_early.asi` and turns on `LoadAsiPlugins`, so that
 OptiScaler loads it at start: the mod's upscaling hooks have to be in place before the game creates its device.

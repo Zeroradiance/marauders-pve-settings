@@ -83,7 +83,7 @@ off, which removes what it added.
 
 ## What to report
 
-Open an issue on this repository (if issues are switched off, use the way you were given this guide) with:
+Issues are switched off on this repository at the moment, so send your report to whoever gave you this guide. Include:
 
 - Windows version, graphics card, driver version, resolution, full screen or borderless, DirectX 11 or 12;
 - which build (release number or commit) and which way you installed;
