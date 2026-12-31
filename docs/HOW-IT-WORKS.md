@@ -182,8 +182,7 @@ Only reasons that were written down at the time are given here.
 
 ## Known limits
 
-- With the released menu and a current mod, F9 does nothing: the mod's old F9 menu is gone, and the key was added to
-  this menu after that release.
+- With release `marauders-1` and a current mod, F9 does nothing. Update to `marauders-2`.
 - The crew orders H and G are keys only.
 - Settings are written on the PC the menu runs on. Whether they affect a raid run by a server on another PC has not been
   checked.

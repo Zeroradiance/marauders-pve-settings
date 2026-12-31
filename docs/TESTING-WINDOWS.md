@@ -61,7 +61,7 @@ Try DirectX 11 first, then DirectX 12 (add `-dx12` to the game's start options).
 | **Graphics** | Rows respond. With the mod: each upscaler and quality step changes the picture and the bottom strip |
 | **Frame rate** | FPS limit, V-Sync and the FPS overlay do what they say; the overlay clears the game's top bar. Frame generation is DirectX 12 only |
 | **Raid, Crew, Map** | With the mod: a change counts when the menu says. Without it: files appear in your test folder |
-| **Debug** | F9 opens it (builds from `debug-menu-rust` or later, not release `marauders-1`). With the mod, on foot in a raid: a tool answers on the page |
+| **Debug** | F9 opens it (release `marauders-2` or later). With the mod, on foot in a raid: a tool answers on the page |
 | **System** | A new key works; a key the game uses is refused (needs the mod); Credits is readable |
 | Saving | Change something, close the game, start again: it is still set. `OptiScaler.ini` shows it |
 | Find a setting, Reset this page | Both work |

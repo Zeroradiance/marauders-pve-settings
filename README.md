@@ -16,8 +16,7 @@ downloads, installing and support is about OptiScaler, not about this menu.
 | Windows | **Not tried at all.** See [the Windows testing guide](docs/TESTING-WINDOWS.md) |
 | NVIDIA cards | DLSS has never been run with this menu |
 | Intel cards | Not tried |
-| Published release | `marauders-1` (commit 6257fae) |
-| Not yet released | The Debug tab's working tools, the F9 key, the gun, ammo and enemy lists (branch `debug-menu-rust`) |
+| Published release | `marauders-2` |
 
 ## Getting it
 
@@ -66,7 +65,7 @@ upscaler, render size, DirectX, frame generation, low latency and frame time.
 | Debug | Test tools | Fault finding |
 | System | Keys, menu size, theme | Keys and colours, favourites, status and log. Credits has its own page |
 
-**F9** opens the Debug tab (not in `marauders-1`). The keys for the menu, the FPS overlay, frame generation and the
+**F9** opens the Debug tab. The keys for the menu, the FPS overlay, frame generation and the
 map are set under **System**. A key the game or another action already uses is refused.
 
 Raid, Crew, Map and Debug settings belong to the Marauders PvE mod. If the menu cannot find the mod, they are dimmed.
