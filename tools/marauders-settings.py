@@ -38,8 +38,13 @@ def line(match):
     if kind == "o" and options:
         notes.append("choices: " + ", ".join(options.split("|")))
     if kind in "sg" and float(low.rstrip("f")) < float(high.rstrip("f")):
-        unit = {"pct": "", "x": "x"}.get(unit, " " + unit if unit else "")
-        notes.append(f"{float(low.rstrip('f')):g} to {float(high.rstrip('f')):g}{unit}")
+        # as the menu words them (Words in MaraudersMenu.cpp)
+        a, b = float(low.rstrip("f")), float(high.rstrip("f"))
+        if ident in ("mapsolid", "crewsolid"):  # shown as transparency
+            a, b = 100 - b, 100 - a
+        scale = {"m": 0.01, "pct": 100}.get(unit, 1)
+        unit = {"pct": "%", "x": "x", "%": "%", "deg": " deg"}.get(unit, " " + unit if unit else "")
+        notes.append(f"{a * scale:g} to {b * scale:g}{unit}")
     if kind == "k":
         notes.append("a key")
     if kind == "b":

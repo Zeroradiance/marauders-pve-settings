@@ -766,9 +766,9 @@ Lower numbers also give a better frame rate.
 - **Guards at a mid-size station**: Small stations get as few as half, big ones up to 1.5x. Takes effect at the next station you visit _(0 to 40)_
 - **Civilians at mines, ports and prisons**: Miners, workers and prisoners who run instead of fighting. Per station, from the next station you enter. 0 = none _(0 to 10)_
 - **Most enemies awake around you**: More crews wait aboard their ship until some are down. Lower = better frame rate. 0 = no limit _(0 to 40)_
-- **Far-off guards sleep beyond**: Guards at peace this far from you stop until you come back. 0 = never (costs frame rate) _(0 to 40000 m)_
+- **Far-off guards sleep beyond**: Guards at peace this far from you stop until you come back. 0 = never (costs frame rate) _(0 to 400 m)_
 - **Guards run when their leader dies**: 0 = they never run _(0 to 180 s)_
-- **Running guards fight back this close**: Closer than this they turn and shoot _(0 to 3000 m)_
+- **Running guards fight back this close**: Closer than this they turn and shoot _(0 to 30 m)_
 
 **Places**
 
@@ -786,24 +786,24 @@ What lies around, what people carry, what is for sale.
 **What enemies and recruits carry**
 
 - **Gear follows your level**: 1 = on: better-armed enemies and recruits as you level up. 0 = off: the same odds at every level
-- **Typical gear at level 1**: 0 = the cheapest gear in the game, 1 = the dearest. Most people roll a bit below this _(0 to 1)_
-- **Typical gear at the top level**: Raise both to make everyone better armed _(0 to 1)_
-- **Share of people below the typical gear**: 0.7 = most are worse armed than the typical gear for your level; lower = tougher _(0 to 1)_
-- **Chance of any gear at all**: The odd geared rival early on, or a poorly armed one late _(0 to 0.5)_
+- **Typical gear at level 1**: 0 = the cheapest gear in the game, 1 = the dearest. Most people roll a bit below this _(0 to 100%)_
+- **Typical gear at the top level**: Raise both to make everyone better armed _(0 to 100%)_
+- **Share of people below the typical gear**: 0.7 = most are worse armed than the typical gear for your level; lower = tougher _(0 to 100%)_
+- **Chance of any gear at all**: The odd geared rival early on, or a poorly armed one late _(0 to 50%)_
 
 **Traders**
 
 - **Traders sell more gear**: Most guns, armour, helmets and bags, unlocked by faction level (boss gear stays loot). Turning it off needs a restart
-- **Trader prices**: 100 = default prices. Higher makes buying a pricier route than looting; your faction discount still applies _(50 to 400 %)_
+- **Trader prices**: 100 = default prices. Higher makes buying a pricier route than looting; your faction discount still applies _(50 to 400%)_
 
 ### Side by side (Enemies)
 
 The four kinds of enemy, one column each.
 
-- **How often soldiers miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 1)_
-- **How often elite guards miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 1)_
-- **How often bosses miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 1)_
-- **How often rival crews miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 1)_
+- **How often soldiers miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 100%)_
+- **How often elite guards miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 100%)_
+- **How often bosses miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 100%)_
+- **How often rival crews miss**: Lower = better shots. Most of the difference is between 0.45 and 0.85 _(0 to 100%)_
 - **Time to shoot after spotting you**: Each time somewhere between the two _(0 to 4 s)_
 - **Time to shoot after spotting you**: Each time somewhere between the two _(0 to 4 s)_
 - **Time to shoot after spotting you**: Each time somewhere between the two _(0 to 4 s)_
@@ -812,10 +812,10 @@ The four kinds of enemy, one column each.
 - **Time to spot you**: 1 = normal. Higher = slower to notice you _(0.2 to 4)_
 - **Time to spot you**: 1 = normal. Higher = slower to notice you _(0.2 to 4)_
 - **Time to spot you**: 1 = normal. Higher = slower to notice you _(0.2 to 4)_
-- **How far they can see**: Beyond this they do not see you _(2000 to 30000 m)_
-- **How far they can see**: Beyond this they do not see you _(2000 to 30000 m)_
-- **How far they can see**: Beyond this they do not see you _(2000 to 30000 m)_
-- **How far they can see**: Beyond this they do not see you _(2000 to 30000 m)_
+- **How far they can see**: Beyond this they do not see you _(20 to 300 m)_
+- **How far they can see**: Beyond this they do not see you _(20 to 300 m)_
+- **How far they can see**: Beyond this they do not see you _(20 to 300 m)_
+- **How far they can see**: Beyond this they do not see you _(20 to 300 m)_
 - **How wide they can see**: To each side of where they look _(20 to 120 deg)_
 - **How wide they can see**: To each side of where they look _(20 to 120 deg)_
 - **How wide they can see**: To each side of where they look _(20 to 120 deg)_
@@ -864,9 +864,9 @@ Each enemy has one of eight characters.
 
 **Talking**
 
-- **Hurt, timid enemies beg for their life**: Chance, once per person, near you and under a quarter health. They hold fire, then run. 0 = never _(0 to 1)_
-- **Begging starts below this share of health**: How badly hurt they must be _(0.05 to 0.6)_
-- **Bold enemies taunt after a kill or a hit**: Chance each time (and not too often). 0 = silent _(0 to 1)_
+- **Hurt, timid enemies beg for their life**: Chance, once per person, near you and under a quarter health. They hold fire, then run. 0 = never _(0 to 100%)_
+- **Begging starts below this share of health**: How badly hurt they must be _(5 to 60%)_
+- **Bold enemies taunt after a kill or a hit**: Chance each time (and not too often). 0 = silent _(0 to 100%)_
 
 ### Aim (Enemies)
 
@@ -894,7 +894,7 @@ Counts for every enemy, on top of Side by side.
 
 **Pauses**
 
-- **Pauses in their shooting**: Share of the time an enemy who can see you holds fire. Their aim stops getting worse past a point; this keeps making them easier. Raising their worst possible aim above 0.85 adds pauses too _(0 to 0.8)_
+- **Pauses in their shooting**: Share of the time an enemy who can see you holds fire. Their aim stops getting worse past a point; this keeps making them easier. Raising their worst possible aim above 0.85 adds pauses too _(0 to 80%)_
 - **Length of a pause**: Each time somewhere between the two _(0.1 to 5 s)_
 
 ### Moving (Enemies)
@@ -904,16 +904,16 @@ How they move in a fight and between fights.
 **In a gunfight**
 
 - **Time between side-steps**: In a gunfight, enemies step left and right to be harder to hit _(0.2 to 10 s)_
-- **Side-step length**: Each time somewhere between the two _(50 to 1500 m)_
+- **Side-step length**: Each time somewhere between the two _(0.5 to 15 m)_
 - **Speed while shooting and moving**: 1 = slow. Higher = they move faster while firing _(1 to 3.5)_
 - **Longest time crouching in the open**: Then they stand up again _(0 to 6 s)_
 - **Time standing before crouching again**: Higher = they crouch less often _(0 to 30 s)_
-- **Close noise that starts a fight**: Any noise you make this close makes them attack straight away _(50 to 1000 m)_
+- **Close noise that starts a fight**: Any noise you make this close makes them attack straight away _(0.5 to 10 m)_
 
 **Coming for you**
 
 - **Time between moves toward you**: When they've lost sight of you _(1 to 20 s)_
-- **How close they get to where they last saw you**: Lower = they come right up to the spot _(100 to 2000 m)_
+- **How close they get to where they last saw you**: Lower = they come right up to the spot _(1 to 20 m)_
 
 **Walking**
 
@@ -926,22 +926,22 @@ When they hide, where, and what they do there.
 
 **Going for cover**
 
-- **Chance they look for cover**: 0 = never, 1 = always. Bold enemies use cover less _(0 to 1)_
-- **Chance they look for cover after being hit**: 0 = never, 1 = always _(0 to 1)_
-- **Chance they run to cover while you can see them**: Running is faster but they can't shoot. Otherwise they walk and shoot _(0 to 1)_
-- **Chance they run to cover while hidden from you**: Otherwise they walk _(0 to 1)_
+- **Chance they look for cover**: 0 = never, 1 = always. Bold enemies use cover less _(0 to 100%)_
+- **Chance they look for cover after being hit**: 0 = never, 1 = always _(0 to 100%)_
+- **Chance they run to cover while you can see them**: Running is faster but they can't shoot. Otherwise they walk and shoot _(0 to 100%)_
+- **Chance they run to cover while hidden from you**: Otherwise they walk _(0 to 100%)_
 - **Running speed**: How fast they run to cover _(300 to 800)_
 - **Time fighting in the open before trying cover again**: Lower = they go back to cover sooner _(0 to 20 s)_
 - **How often they look for cover**: Lower = they react quicker, and it costs a little speed _(0.25 to 6 s)_
 
 **Which cover**
 
-- **How far they look for cover**: Cover further off is not looked at _(200 to 3000 m)_
-- **How far they look when nothing is nearby**: Only while you can't see them _(200 to 5000 m)_
-- **Furthest cover they'll go to while you can see them**: Lower = they only take cover close by _(200 to 3000 m)_
+- **How far they look for cover**: Cover further off is not looked at _(2 to 30 m)_
+- **How far they look when nothing is nearby**: Only while you can't see them _(2 to 50 m)_
+- **Furthest cover they'll go to while you can see them**: Lower = they only take cover close by _(2 to 30 m)_
 - **Longest run to cover while you can see them**: After this they give up and fight _(0.5 to 10 s)_
 - **How much they avoid low cover**: 0 = low cover is as good as tall cover. Higher = they prefer tall cover _(0 to 2000)_
-- **How near and far from you their cover may be**: Each time somewhere between the two _(0 to 10000 m)_
+- **How near and far from you their cover may be**: Each time somewhere between the two _(0 to 100 m)_
 
 **Behind it**
 
@@ -953,12 +953,12 @@ When they hide, where, and what they do there.
 
 **Reloading and healing**
 
-- **Reload in cover when the magazine is down to this share**: They go to cover and reload before running dry. 0 = only when empty, in the open _(0 to 0.6)_
+- **Reload in cover when the magazine is down to this share**: They go to cover and reload before running dry. 0 = only when empty, in the open _(0 to 60%)_
 - **Times each enemy heals in cover**: 0 = they never heal _(0 to 5)_
-- **They heal below this share of health**: Only if not shot for a few seconds, and cover is near _(0.05 to 0.9)_
+- **They heal below this share of health**: Only if not shot for a few seconds, and cover is near _(5 to 90%)_
 - **Heal only when not shot for**: How long it must have been quiet _(0 to 20 s)_
 - **Healing takes**: You can catch them while they do it _(1 to 20 s)_
-- **They heal back up to this share of health**: 100% = fully healed _(0.1 to 1)_
+- **They heal back up to this share of health**: 100% = fully healed _(10 to 100%)_
 - **Bold enemies rush you while you reload or heal**: Chads and GigaChads fighting you close in for this long. 0 = never _(0 to 10 s)_
 
 ### Senses (Enemies)
@@ -967,16 +967,16 @@ What they notice, and what they do about it.
 
 **Noticing**
 
-- **How far away they notice people**: Beyond this they ignore everyone _(1000 to 20000 m)_
-- **How far away they hear gunshots**: A loud gun. Quieter ones carry less _(1000 to 30000 m)_
-- **How far enemies' own gunshots carry**: Share of the range above. Lower = fights between them draw in fewer others _(0.1 to 1)_
+- **How far away they notice people**: Beyond this they ignore everyone _(10 to 200 m)_
+- **How far away they hear gunshots**: A loud gun. Quieter ones carry less _(10 to 300 m)_
+- **How far enemies' own gunshots carry**: Share of the range above. Lower = fights between them draw in fewer others _(10 to 100%)_
 - **How much the gun's calibre changes how far its shot carries**: 0 = every gun as loud (the range above). 1 = pistols short, rifles long, machine guns longest _(0 to 1)_
-- **How far suppressed gunshots carry**: Share of the range. 1 = a suppressor makes no difference _(0.05 to 1)_
+- **How far suppressed gunshots carry**: Share of the range. 1 = a suppressor makes no difference _(5 to 100%)_
 
 **Looking around**
 
 - **Time checking out a noise**: Each time somewhere between the two _(0 to 30 s)_
-- **How far they wander when nothing's happening**: From the place they started _(200 to 6000 m)_
+- **How far they wander when nothing's happening**: From the place they started _(2 to 60 m)_
 - **Wait between wanders**: Each time somewhere between the two _(0 to 60 s)_
 
 ### Rival ships (In space)
@@ -986,27 +986,27 @@ What rival crews fly and how they behave.
 **The Red Baron**
 
 - **The Red Baron in every raid**: 1 = always: one rival crew is the Red Baron's, in his strike frigate, and he hunts any ship he sees. Below 1 = his chance per raid. _(0 to 1)_
-- **Baron chance added per raid without him**: 0 = off. Each raid he doesn't fly raises his chance by this much; a raid with him resets it. Counted per save. _(0 to 0.5)_
-- **Most the Baron's chance can rise to**: The ceiling for the rise above. _(0 to 1)_
-- **Chance a crew's captain poses as the Red Baron**: 0 = never. Per raid, one ordinary crew's captain wears the Baron's head and coat; he fights like any rival and the log calls him an impostor. Never with the real Baron on. _(0 to 1)_
+- **Baron chance added per raid without him**: 0 = off. Each raid he doesn't fly raises his chance by this much; a raid with him resets it. Counted per save. _(0 to 50%)_
+- **Most the Baron's chance can rise to**: The ceiling for the rise above. _(0 to 100%)_
+- **Chance a crew's captain poses as the Red Baron**: 0 = never. Per raid, one ordinary crew's captain wears the Baron's head and coat; he fights like any rival and the log calls him an impostor. Never with the real Baron on. _(0 to 100%)_
 
 **What they fly**
 
 - **Capital ship odds**: 1 = normal. Multiplies how often an ordinary crew flies a Capital Ship or a Dreadnought. Takes effect for ships launched after the change _(0 to 10x)_
-- **Commando crews on capital ships**: 0 = none. Share of crews on capital ships that are Central Powers commandos: Panzer armour, StG 44s and MG42s. Takes effect for crews launched after the change _(0 to 1)_
+- **Commando crews on capital ships**: 0 = none. Share of crews on capital ships that are Central Powers commandos: Panzer armour, StG 44s and MG42s. Takes effect for crews launched after the change _(0 to 100%)_
 
 **What they do**
 
-- **Crews that head straight for a station**: 0 = none, 1 = all. They only fight if shot at _(0 to 1)_
-- **Chance a crew attacks a ship it sees**: Aggressive crews attack more often _(0 to 1)_
-- **Chance one crew member boards**: Only for crews of 2 or more _(0 to 1)_
-- **Chance the whole crew boards**: Otherwise some stay with the ship _(0 to 1)_
-- **Board once the target's hull is below**: Half is 50%. _(0 to 1)_
-- **Run away once their own hull is below**: Half is 50%. Each crew rolls between these two _(0 to 1)_
+- **Crews that head straight for a station**: 0 = none, 1 = all. They only fight if shot at _(0 to 100%)_
+- **Chance a crew attacks a ship it sees**: Aggressive crews attack more often _(0 to 100%)_
+- **Chance one crew member boards**: Only for crews of 2 or more _(0 to 100%)_
+- **Chance the whole crew boards**: Otherwise some stay with the ship _(0 to 100%)_
+- **Board once the target's hull is below**: Half is 50%. _(0 to 100%)_
+- **Run away once their own hull is below**: Half is 50%. Each crew rolls between these two _(0 to 100%)_
 
 **Fixed guns**
 
-- **Range of their ship guns**: They hold fire until you are this close _(1000 to 20000 m)_
+- **Range of their ship guns**: They hold fire until you are this close _(10 to 200 m)_
 - **How far off the nose they fire**: Higher = they shoot without facing you _(5 to 90 deg)_
 
 ### Ship guns (In space)
@@ -1015,7 +1015,7 @@ Rival gunners. Your own gunner is under Crew.
 
 **Rival gunners**
 
-- **Rival gunners' skill**: 0 = beginner, 1 = expert. Each crew gets a skill between these. _(0 to 1)_
+- **Rival gunners' skill**: 0 = beginner, 1 = expert. Each crew gets a skill between these. _(0 to 100%)_
 - **How far the first shots miss**: For a beginner, on a new target. Experts miss by about a third of this _(0 to 20 deg)_
 - **How fast they correct their aim**: Higher = they find the range in fewer shots _(0 to 1)_
 - **How badly they aim ahead of a moving ship**: 0 = perfectly _(0 to 1)_
@@ -1107,8 +1107,8 @@ How your crewmates behave and how good they are.
 
 **Beside you**
 
-- **How close they stay to you**: Lower = right behind you _(150 to 1000 m)_
-- **How far they'll go from you in a fight**: Past this they stop fighting and come back to you _(800 to 6000 m)_
+- **How close they stay to you**: Lower = right behind you _(1.5 to 10 m)_
+- **How far they'll go from you in a fight**: Past this they stop fighting and come back to you _(8 to 60 m)_
 
 **Health**
 
@@ -1130,8 +1130,8 @@ The one who works your turrets.
 
 **Skill**
 
-- **Gunner's skill at crew level 1**: 0 = beginner, 1 = expert _(0 to 1)_
-- **Gunner's skill at crew level 5**: 0% = beginner, 100% = expert _(0 to 1)_
+- **Gunner's skill at crew level 1**: 0 = beginner, 1 = expert _(0 to 100%)_
+- **Gunner's skill at crew level 5**: 0% = beginner, 100% = expert _(0 to 100%)_
 
 - **Gunner's time to start shooting**: On your ship's turrets, at a new target _(0 to 5 s)_
 - **How much gunners differ from each other**: 0 = all the same at the same level _(0 to 1)_
@@ -1175,7 +1175,7 @@ The mini map and the full one.
 - **Theme**: This menu, the mine board and Crew Health wear it too
 - **Floor plans**: Which drawings the maps use
 - **Objective Marker**: The lamp beside the job you follow, on the mine board _(choices: Neon tube, Cold cathode, Caged lamp, Alarm beacon)_
-- **Transparency**: Higher is more see-through _(30 to 100)_
+- **Transparency**: Higher is more see-through _(0 to 70)_
 
 **Mini Map**
 
@@ -1218,7 +1218,7 @@ The heart monitors under the mini map.
 
 - **Crew Health**: A heart monitor with name and health for each crewmate, under the mini map
 - **Size**: How large the monitors are _(60 to 160)_
-- **Transparency**: Higher is more see-through _(30 to 100)_
+- **Transparency**: Higher is more see-through _(0 to 70)_
 - **Minimal crew health**: A name and a heart trace, no plate
 
 ### Hints, lore and death screen (HUD)
