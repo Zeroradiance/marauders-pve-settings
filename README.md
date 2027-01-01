@@ -69,7 +69,8 @@ upscaler, render size, DirectX, frame generation, low latency and frame time.
 map are set under **System**. A key the game or another action already uses is refused.
 
 Raid, Crew, Map and Debug settings belong to the Marauders PvE mod. If the menu cannot find the mod, they are dimmed.
-Some things show as **Not built yet**: some of OptiScaler's less used settings and the crew orders. OptiScaler's
+Some things show as **Not built yet**: some of OptiScaler's less used settings and the crew's orders in a raid (hold,
+follow, go). OptiScaler's
 plugin tabs and its own on-screen notices are not shown.
 
 Every Advanced setting with its help text is in [MARAUDERS-SETTINGS.md](MARAUDERS-SETTINGS.md).
