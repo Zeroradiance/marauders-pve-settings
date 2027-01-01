@@ -75,6 +75,13 @@ plugin tabs and its own on-screen notices are not shown.
 
 Every Advanced setting with its help text is in [MARAUDERS-SETTINGS.md](MARAUDERS-SETTINGS.md).
 
+The other documents in the top folder and in `plugin_sdk/` are OptiScaler's own, left as they are:
+[Config.md](Config.md) (the settings file; where it speaks of the in-game menu or the Insert key, it means
+OptiScaler's), [Features.md](Features.md), [Issues.md](Issues.md), [Spoofing.md](Spoofing.md),
+[Changelog.md](Changelog.md) (stops at OptiScaler 0.7.8 and does not list our changes),
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [plugin SDK](plugin_sdk/README.md) (a plugin's tab does not appear in
+this menu).
+
 ## Developers
 
 - [How it works](docs/HOW-IT-WORKS.md): the whole chain, which files are ours, and why things are as they are.
